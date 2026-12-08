@@ -7,7 +7,8 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'ui.go'), 'utf8')
   .replaceAll('__APP_NAME_EN__','TailscaleZH').replaceAll('__APP_NAME__','Tailscale中文版')
-  .replaceAll('__APP_VERSION_JSON__',JSON.stringify('1.0.0')).replaceAll('__APP_VERSION__','1.0.0')
+  .replaceAll('__APP_VERSION_JSON__',JSON.stringify('1.0.1')).replaceAll('__APP_VERSION__','1.0.1')
+  .replaceAll('__GITHUB_URL__','https://github.com/zougsh/TailscaleZH')
   .replaceAll('__LOGIN_SERVER_JSON__',JSON.stringify('https://headscale.example.com:8443'));
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const source = script.replace(/showTab\('nodes'\);\s*$/, '');
@@ -49,7 +50,7 @@ function setup() {
   }
   for(const id of ['content','hdr','cbDot','cbState','cbMeta','cbBtn','svcState','svcStart','svcStop','toastHost']) elements.set('#'+id,element());
   elements.set('.tabs',element());
-  const tabs=['nodes','net','ping','exit'].map(tab=>Object.assign(element(),{dataset:{tab}}));
+  const tabs=['nodes','net','ping','exit','help'].map(tab=>Object.assign(element(),{dataset:{tab}}));
   const ctx=vm.createContext({console, URL, document:{querySelector:s=>elements.get(s)||null,querySelectorAll:()=>tabs,createElement:element},
     window:{},setTimeout:()=>0,clearTimeout(){},requestAnimationFrame(){},fetch(){throw Error('真实网络访问已禁用');}});
   vm.runInContext(source,ctx);
@@ -79,12 +80,40 @@ test('完整内嵌脚本语法与高清logo引用',()=>{
   assert.equal(png.readUInt32BE(16),256); assert.equal(png.readUInt32BE(20),256);
 });
 
-test('四个tabs和静态/动态按钮、偏好开关都有tips',async()=>{
+test('五个tabs和静态/动态按钮、偏好开关都有tips',async()=>{
   const x=setup();
-  assert.equal((html.match(/class="tab(?: active)?"[^>]*title=/g)||[]).length,4);
+  assert.equal((html.match(/class="tab(?: active)?"[^>]*title=/g)||[]).length,5);
   for(const tag of html.matchAll(/<button\b[^>]*>/g)) assert.match(tag[0],/title=/);
   await x.ctx.showTab('exit');
   for(const id of ['swDNS','swLAN']) assert.match(x.e.get('#content').innerHTML,new RegExp('id="'+id+'"[^>]*title='));
+});
+
+test('使用说明独立显示依赖、运行关系和双版本，失败仍可阅读',async()=>{
+  const x=setup(); await x.ctx.showTab('help');
+  let h=x.e.get('#content').innerHTML;
+  for(const text of ['安装依赖','实际运行关系','版本说明','v1.0.1','Tailscale 后台程序','v1','未捆绑官方核心组件','运行不需要官方托盘 App','仍依赖 CLI']) assert.ok(h.includes(text),text);
+  assert.match(x.e.get('#hdr').innerHTML,/主程序 v1\.0\.1 · Tailscale v1/);
+  assert.ok(!x.calls.some(op=>['connect','disconnect','prefsset','svcstart','svcstop'].includes(op)));
+  x.ctx.mock=async()=>({ok:false,error:'unavailable'}); await x.ctx.showTab('help');
+  h=x.e.get('#content').innerHTML; assert.match(h,/读取失败或未安装/); assert.match(h,/安装依赖/);
+  assert.equal(x.e.get('#hdr').textContent,'主程序 v1.0.1 · Tailscale：读取失败');
+});
+
+test('使用说明慢回包不会覆盖新页面',async()=>{
+  const x=setup(),d=deferred();const original=x.ctx.mock;
+  x.ctx.mock=op=>op==='status'?d.promise:original(op);
+  const pending=x.ctx.showTab('help');await x.ctx.showTab('net');const current=x.e.get('#content').innerHTML;
+  d.resolve({ok:true,status:status()});await pending;assert.equal(x.e.get('#content').innerHTML,current);
+});
+
+test('版权GitHub项目链接经默认浏览器桥打开',()=>{
+  assert.match(html,/href="https:\/\/github.com\/zougsh\/TailscaleZH"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/);
+  assert.doesNotMatch(html,/仓库待发布/);
+  const x=setup();let opened,prevented=false;
+  assert.equal(x.ctx.openProjectLink({preventDefault(){}},'https://github.com/zougsh/TailscaleZH'),true);
+  x.ctx.window.openExternal=url=>{opened=url;return Promise.resolve();};
+  assert.equal(x.ctx.openProjectLink({preventDefault(){prevented=true;}},'https://github.com/zougsh/TailscaleZH'),false);
+  assert.equal(opened,'https://github.com/zougsh/TailscaleZH');assert.equal(prevented,true);
 });
 
 test('直连、DERP非零退出、秒单位和peer-relay均识别',()=>{

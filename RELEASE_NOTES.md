@@ -1,6 +1,15 @@
-# TailscaleZH 1.0.0
+# TailscaleZH 1.0.1
 
-首个公开版本：Tailscale中文版 / TailscaleZH。
+本次为首个公开版本之后的补丁更新：Tailscale中文版 / TailscaleZH。
+
+## 1.0.1 更新
+
+- 新增“使用说明”页签，可在应用内查看安装依赖、日常操作与常见问题。
+- 首页明确区分主程序与 Tailscale 后台版本，版权区增加真实 GitHub 项目链接。
+- 应用、Windows 文件属性、安装程序及发行文件版本统一为 1.0.1。
+- 安装版沿用系统 .NET Framework 构建的自解压安装程序，不依赖 Inno Setup。
+
+从 1.0.0 安装版升级时，先退出中文工具并使用旧版卸载入口卸载，再安装 1.0.1；严格版本归属校验不支持跨版本直接覆盖。卸载中文工具不会删除官方 Tailscale 后台服务、数据或更改网络状态。
 
 ## 功能
 
@@ -13,11 +22,11 @@
 
 ## 发行文件
 
-- `TailscaleZH-Setup-1.0.0.exe`：安装版（系统 .NET Framework 构建的自解压安装程序，不依赖 Inno Setup）。
-- `TailscaleZH-Portable-1.0.0-windows-amd64.zip`：便携版。
+- `TailscaleZH-Setup-1.0.1.exe`：安装版（系统 .NET Framework 构建的自解压安装程序，不依赖 Inno Setup）。
+- `TailscaleZH-Portable-1.0.1-windows-amd64.zip`：便携版。
 - `SHA256SUMS.txt`：发行文件校验值。
 
-本次公开包仅含中文管理工具，需要官方 Tailscale CLI/后台服务及 WebView2。
+本次公开包仅含中文管理工具，不捆绑官方核心。运行需要另行安装官方 Tailscale CLI、后台服务、驱动及 WebView2；不需要运行官方 GUI/托盘界面。
 不捆绑官方 VPN 服务、驱动或运行库，不删除已有官方服务。
 应用和安装包未商业代码签名；请核对校验和。
 

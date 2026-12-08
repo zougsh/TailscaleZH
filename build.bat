@@ -24,7 +24,7 @@ if errorlevel 1 exit /b 1
 powershell.exe -NoProfile -NonInteractive -File packaging\setup.tests.ps1
 if errorlevel 1 exit /b 1
 
-echo [5/5] Build TailscaleZH 1.0.0...
+echo [5/5] Build TailscaleZH 1.0.1...
 go build -trimpath -ldflags "-H windowsgui -s -w" -o TailscaleZH.exe .
 if errorlevel 1 exit /b 1
 

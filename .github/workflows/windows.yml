@@ -30,8 +30,8 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging/build-setup.ps1 -OutputDirectory "$env:RUNNER_TEMP\TailscaleZH-setup"
       - uses: actions/upload-artifact@v4
         with:
-          name: TailscaleZH-1.0.0-windows-amd64
+          name: TailscaleZH-1.0.1-windows-amd64
           path: |
             TailscaleZH.exe
-            ${{ runner.temp }}/TailscaleZH-setup/TailscaleZH-Setup-1.0.0.exe
+            ${{ runner.temp }}/TailscaleZH-setup/TailscaleZH-Setup-1.0.1.exe
             ${{ runner.temp }}/TailscaleZH-setup/SHA256SUMS.txt

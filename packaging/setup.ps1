@@ -3,7 +3,7 @@
     [string]$InstallRoot
 )
 $ErrorActionPreference = 'Stop'
-$AppVersion = '1.0.0'
+$AppVersion = '1.0.1'
 $AppId = 'TailscaleZH.UserShell.v1'
 $PayloadNames = @('TailscaleZH.exe','setup.ps1','uninstall.cmd','LICENSE','README.md','THIRD_PARTY_NOTICES.txt')
 $MarkerName = '.tailscalezh-owner.json'

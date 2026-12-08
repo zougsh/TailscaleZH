@@ -4,8 +4,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path (Split-Path $root -Parent) 'dist\TailscaleZH-1.0.0' }
-$version = '1.0.0'
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path (Split-Path $root -Parent) 'dist\TailscaleZH-1.0.1' }
+$version = '1.0.1'
 if (Test-Path -LiteralPath $OutputDirectory) { throw "Release directory already exists; refusing to overwrite: $OutputDirectory" }
 $exe = Join-Path $root 'TailscaleZH.exe'
 foreach ($path in @($SetupPath,$exe)) {

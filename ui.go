@@ -134,7 +134,7 @@ const indexHTML = `<!DOCTYPE html>
 </head>
 <body>
   <h1><span class="brand"><img id="brandIcon" src="/assets/logo.png" alt="TailscaleZH"></span>__APP_NAME__ <small style="font-size:12px;color:#64748b">__APP_NAME_EN__</small></h1>
-  <div class="sub" id="hdr">v__APP_VERSION__ · 正在读取 Tailscale 版本…</div>
+  <div class="sub" id="hdr">主程序 v__APP_VERSION__ · Tailscale：读取中…</div>
 
   <div class="topbar">
     <span class="bigdot off" id="cbDot"></span>
@@ -157,10 +157,11 @@ const indexHTML = `<!DOCTYPE html>
     <div class="tab" data-tab="net" title="检测本机网络环境，评估直连条件">🩺 网络体检</div>
     <div class="tab" data-tab="ping" title="测试到某台设备的连通和延迟">🔗 连接测试</div>
     <div class="tab" data-tab="exit" title="让全部流量经某台设备出网，访问外网服务">🚪 出口节点</div>
+    <div class="tab" data-tab="help" title="查看安装依赖、运行关系与各组件版本">📖 使用说明</div>
   </div>
   <div class="card" id="content"><span class="loading">加载中…</span></div>
 
-  <div class="foot">© 2026 1TaxChina · MIT · 非 Tailscale 官方客户端</div>
+  <div class="foot">© 2026 1TaxChina · MIT · 非 Tailscale 官方客户端 · <a href="__GITHUB_URL__" target="_blank" rel="noopener noreferrer" title="打开 TailscaleZH 的 GitHub 项目主页" onclick="return openProjectLink(event,this.href)">GitHub</a></div>
 
   <div id="toastHost"></div>
 
@@ -239,6 +240,29 @@ function backendText(b){
   return b||"未知";
 }
 
+function openProjectLink(event,url){
+  if(!window.openExternal) return true;
+  event.preventDefault();
+  Promise.resolve(window.openExternal(url)).catch(err=>toast("打开 GitHub 失败："+err,"err"));
+  return false;
+}
+
+function renderHelp(s){
+  const backend=s&&s.version?('v'+esc(s.version)):'读取失败或未安装';
+  return '<div class="friendly"><div class="fr-title">版本说明</div>'+
+    '<div class="metrics"><div class="metric"><div class="k">主程序 · TailscaleZH</div><div class="v">v'+esc(appVersion)+'</div></div>'+
+    '<div class="metric"><div class="k">Tailscale 后台程序</div><div class="v">'+backend+'</div></div></div>'+
+    '<div class="muted">两个版本独立更新；Tailscale 版本取自当前后台，不是本工具版本。</div></div>'+
+    '<div class="friendly"><div class="fr-title">安装依赖</div>'+
+    '<p style="line-height:1.8">需要 Windows 10/11（64 位）、Microsoft Edge WebView2 Runtime，以及官方 Tailscale CLI、后台服务和虚拟网卡驱动。WebView2 用于显示面板，后台与驱动负责实际联网。</p>'+
+    '<div class="warnbox" style="margin-top:10px">当前发行包已集成中文界面、管理与诊断功能，但未捆绑官方核心组件。首次使用仍需安装官方 Tailscale 和 WebView2（若系统尚未提供）。</div></div>'+
+    '<div class="friendly"><div class="fr-title">实际运行关系</div>'+
+    '<p style="line-height:1.8">本程序 → 官方 CLI → Tailscale 后台服务与驱动。运行不需要官方托盘 App，但仍依赖 CLI、后台服务、驱动和 WebView2；不能删除这些组件。</p>'+
+    '<div class="muted">连接时启用无人值守模式，退出官方 App 或注销用户后，后台仍可工作。断开只停止 VPN 连接，不停止后台服务；关闭本窗口会收起到托盘。</div></div>'+
+    '<div class="friendly"><div class="fr-title">使用顺序</div>'+
+    '<p style="line-height:1.8">安装依赖 → 打开本程序 → 连接网络并完成登录 → 查看节点或测试连接。出口和 DNS 设置按需调整；没有当前链路证据时显示“待检测”。</p></div>';
+}
+
 // 顶部状态条 + 副标题
 async function loadHeader(){
   const my=++headerToken;
@@ -248,7 +272,7 @@ async function loadHeader(){
     statusCache=null;
     $("#cbDot").className="bigdot off";
     refreshSvc();
-    $("#hdr").textContent="v"+appVersion+" · 读取失败："+r.error;
+    $("#hdr").textContent="主程序 v"+appVersion+" · Tailscale：读取失败";
     $("#cbState").textContent="读取失败";
     $("#cbMeta").textContent=r.error||"";
     // 失败时不锁死：给「重试状态」出路
@@ -260,7 +284,7 @@ async function loadHeader(){
   statusCache=r.status;
   const s=r.status;
   const running=s.backend==="Running";
-  $("#hdr").innerHTML="v"+esc(appVersion)+" · Tailscale "+esc(s.version);
+  $("#hdr").innerHTML="主程序 v"+esc(appVersion)+" · Tailscale v"+esc(s.version||"未知");
 
   $("#cbDot").className="bigdot "+(running?"on":"off");
   let meta="Tailnet IP "+(s.self.ip||"—");
@@ -448,7 +472,12 @@ async function showTab(tab){
   const c=$("#content");
   // guard(): 异步回来后校验令牌，若期间又切了页则丢弃本次结果（避免慢页覆盖快页）
   const stale=()=>my!==tabToken;
-  if(tab==='nodes'){
+  if(tab==='help'){
+    c.innerHTML=renderHelp(statusCache);
+    const s=await loadHeader();
+    if(stale()) return;
+    c.innerHTML=renderHelp(s);
+  }else if(tab==='nodes'){
     c.innerHTML='<span class="loading">加载中…</span>';
     const s=await loadHeader();
     if(stale()) return;

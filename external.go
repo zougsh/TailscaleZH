@@ -18,6 +18,9 @@ func validateExternalURL(raw string) error {
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Opaque != "" {
 		return fmt.Errorf("仅允许打开当前控制服务器或官方登录页的 HTTPS 页面")
 	}
+	if raw == appGitHubURL {
+		return nil
+	}
 	server, err := currentLoginServer()
 	if err != nil {
 		return fmt.Errorf("无法确认控制服务器: %w", err)

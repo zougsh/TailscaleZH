@@ -1,6 +1,8 @@
 # Tailscale中文版 / TailscaleZH
 
-**版本 1.0.0 · Windows x64 · MIT**
+**版本 1.0.1 · Windows x64 · MIT**
+
+[GitHub](https://github.com/zougsh/TailscaleZH) · [Gitea 镜像](https://git.1taxchina.com/zougsh/TailscaleZH)
 
 第三方 Tailscale 中文托盘管理工具，使用官方 CLI 与后台服务，不修改官方二进制，**不是 Tailscale 官方客户端**。
 
@@ -8,26 +10,29 @@
 
 - 托盘左键打开面板，右键显示菜单；关闭窗口隐藏到托盘。
 - 全网节点、网络体检、节点连接测试、出口节点及 DNS/LAN 偏好。
+- 新增“使用说明”页签：在应用内查看安装依赖、日常操作与常见问题，无需另开浏览器。
 - Windows 无人值守模式：无需运行官方托盘 App，连接/断开仍然有效。
 - 保留已有网络配置；无配置的新设备默认使用官方控制服务器，可选 Headscale。
-- Windows 原生通知；主界面、关于和文件属性统一显示 TailscaleZH 1.0.0。
+- Windows 原生通知；主界面、关于和文件属性统一显示 TailscaleZH 1.0.1。
 
 ## 安装与运行
 
 ### 安装版
 
-运行 `TailscaleZH-Setup-1.0.0.exe`，安装到当前用户目录，无需 Inno Setup，也不需要管理员权限安装本工具。开始菜单提供运行和卸载入口。
+运行 `TailscaleZH-Setup-1.0.1.exe`，安装到当前用户目录，无需 Inno Setup，也不需要管理员权限安装本工具。开始菜单提供运行和卸载入口。
 
 **本安装包只包含中文管理工具，不包含官方 VPN 后台、CLI、驱动或 WebView2。** 目标电脑需要：
 
-1. [官方 Tailscale Windows 安装程序](https://tailscale.com/download/windows)，用于安装 CLI、后台服务和驱动；官方托盘界面可退出。
+1. [官方 Tailscale Windows 安装程序](https://tailscale.com/download/windows)，用于安装 CLI、后台服务和驱动；**运行本工具需要这三项官方核心组件，但不需要运行官方 GUI/托盘界面**，安装完成后可退出官方界面。
 2. [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)，多数 Windows 10/11 已具备。
 
 本工具不会替换或删除已有 Tailscale 服务。安装本工具不等于已装好 VPN 后台。
 
+从 1.0.0 安装版升级时，请先退出中文工具，通过旧版开始菜单或 Windows“已安装的应用”中的卸载入口卸载旧版，再安装 1.0.1。安装目录采用严格版本归属校验，不支持跨版本直接覆盖；卸载中文工具不会删除官方后台服务、数据或更改网络状态。
+
 ### 便携版
 
-解压 `TailscaleZH-Portable-1.0.0-windows-amd64.zip`，运行 `TailscaleZH.exe`。运行依赖与安装版相同。
+解压 `TailscaleZH-Portable-1.0.1-windows-amd64.zip`，运行 `TailscaleZH.exe`。运行依赖与安装版相同。
 
 CLI 查找顺序：本程序同目录 `tailscale.exe` → 官方默认安装目录 → PATH。
 

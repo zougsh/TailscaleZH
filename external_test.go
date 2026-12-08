@@ -13,6 +13,10 @@ func TestExternalURLAllowlist(t *testing.T) {
 		url string
 		ok  bool
 	}{
+		{appGitHubURL, true},
+		{"https://github.com/evil?redirect=1", false},
+		{"https://github.com.evil.example/", false},
+		{"https://user@github.com/", false},
 		{"https://headscale.example.com:8443/register/node", true},
 		{"https://headscale.example.com:8443", true},
 		{"https://login.tailscale.com/a/node", true},
@@ -54,6 +58,9 @@ func TestExternalURLDefaultAndConfigFailure(t *testing.T) {
 		t.Fatal("unconfigured server allowed")
 	}
 	currentLoginServer = func() (string, error) { return "", errors.New("invalid configuration") }
+	if err := validateExternalURL(appGitHubURL); err != nil {
+		t.Fatal("GitHub documentation should not depend on backend configuration")
+	}
 	if err := validateExternalURL("https://login.tailscale.com"); err == nil {
 		t.Fatal("configuration error ignored")
 	}

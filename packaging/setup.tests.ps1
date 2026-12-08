@@ -71,7 +71,7 @@ try {
     $registration = Get-Registration $root
     $expected = '"' + $env:SystemRoot + '\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + (Join-Path $root 'setup.ps1') + '" -Action Uninstall'
     Check ($registration.UninstallString -ceq $expected) 'uninstall path fully quoted, with explicit PowerShell interpreter'
-    Check ($registration.InstallLocation -ceq $root -and $registration.DisplayVersion -ceq '1.0.0') 'registration location/version'
+    Check ($registration.InstallLocation -ceq $root -and $registration.DisplayVersion -ceq '1.0.1') 'registration location/version'
     $before = (Get-FileHash -LiteralPath (Join-Path $root 'TailscaleZH.exe')).Hash
     $script:processes = @([pscustomobject]@{ExecutablePath=(Join-Path $root 'TailscaleZH.exe')})
     Reject { Invoke-Setup 'Install' $root $true $source } 'running owned app blocks upgrade'
@@ -175,6 +175,8 @@ try {
         $exe = Join-Path $fixture ($case + '.exe')
         & $compiler /nologo /target:winexe /platform:x64 '/reference:System.Windows.Forms.dll' '/reference:System.IO.Compression.dll' '/reference:System.IO.Compression.FileSystem.dll' ('/resource:' + $zipPath + ',payload.zip') ('/out:' + $exe) $bootstrap
         if ($LASTEXITCODE -ne 0) { throw 'Bootstrap fixture compilation failed.' }
+        $metadata = (Get-Item -LiteralPath $exe).VersionInfo
+        Check ($metadata.FileVersion -ceq '1.0.1.0' -and $metadata.ProductVersion -ceq '1.0.1') 'bootstrap file/product version'
         $child = Start-Process -FilePath $exe -ArgumentList '/verify' -WindowStyle Hidden -PassThru
         if (-not $child.WaitForExit(30000)) { $child.Kill(); $child.WaitForExit(); throw 'Bootstrap /verify timeout.' }
         $child.Refresh()
