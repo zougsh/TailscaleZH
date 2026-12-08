@@ -1,0 +1,23 @@
+# Generated executables and release archives
+*.exe
+*.zip
+/dist/
+/release/
+/dist-setup-*/
+
+# Local-only configuration and diagnostics
+config.json
+*.log
+crash.log
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.p12
+
+# Local editor and build caches
+.vscode/
+.idea/
+*.test
+*.tmp

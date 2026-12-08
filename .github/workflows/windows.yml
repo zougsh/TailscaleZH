@@ -1,0 +1,37 @@
+name: Windows build and regression
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and test
+        shell: cmd
+        env:
+          GOPROXY: https://proxy.golang.org,direct
+        run: build.bat
+      - name: Static checks
+        run: go vet ./...
+      - name: Build installer
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging/build-setup.ps1 -OutputDirectory "$env:RUNNER_TEMP\TailscaleZH-setup"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TailscaleZH-1.0.0-windows-amd64
+          path: |
+            TailscaleZH.exe
+            ${{ runner.temp }}/TailscaleZH-setup/TailscaleZH-Setup-1.0.0.exe
+            ${{ runner.temp }}/TailscaleZH-setup/SHA256SUMS.txt

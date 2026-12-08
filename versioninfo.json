@@ -1,0 +1,24 @@
+{
+  "FixedFileInfo": {
+    "FileVersion": {"Major": 1, "Minor": 0, "Patch": 0, "Build": 0},
+    "ProductVersion": {"Major": 1, "Minor": 0, "Patch": 0, "Build": 0},
+    "FileFlagsMask": "3f",
+    "FileFlags": "00",
+    "FileOS": "040004",
+    "FileType": "01",
+    "FileSubType": "00"
+  },
+  "StringFileInfo": {
+    "Comments": "第三方中文管理工具，非 Tailscale 官方客户端",
+    "CompanyName": "1TaxChina",
+    "FileDescription": "Tailscale中文版 / TailscaleZH",
+    "FileVersion": "1.0.0",
+    "InternalName": "TailscaleZH",
+    "LegalCopyright": "Copyright (c) 2026 1TaxChina. MIT License.",
+    "OriginalFilename": "TailscaleZH.exe",
+    "ProductName": "TailscaleZH",
+    "ProductVersion": "1.0.0"
+  },
+  "VarFileInfo": {"Translation": {"LangID": "0804", "CharsetID": "04B0"}},
+  "IconPath": "icon.ico"
+}
