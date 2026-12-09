@@ -1,11 +1,11 @@
-TailscaleZH 1.0.0 - Third-party notices
+TailscaleZH 1.0.6 - Third-party notices
 
 The MIT license for this project does not replace dependency licenses.
 Official Tailscale binaries, Wintun and WebView2 are not included in this release.
 
 
 ==============================================================================
-github.com/energye/systray@v1.0.3 / LICENSE
+github.com/energye/systray@v1.0.4 / LICENSE
 ==============================================================================
 
 

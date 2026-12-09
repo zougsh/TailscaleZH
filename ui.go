@@ -5,7 +5,7 @@ const indexHTML = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>__APP_NAME__ / __APP_NAME_EN__</title>
+<title>tailscale中文版</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:"Segoe UI","Microsoft YaHei",sans-serif;background:#eef2ff;color:#1e293b;
@@ -39,13 +39,20 @@ const indexHTML = `<!DOCTYPE html>
   .bigbtn:hover{filter:brightness(.94)}
   .bigbtn.disconnect{background:linear-gradient(135deg,#f87171,#ef4444)}
   .bigbtn.connect{background:linear-gradient(135deg,#3b82f6,#4f46e5)}
-  .bigbtn:disabled{opacity:.6;cursor:wait}
+  .bigbtn:disabled{opacity:.6;cursor:not-allowed}
 
   .tabs{display:flex;gap:6px;margin-bottom:14px}
   .tab{background:#fff;border:1px solid #e2e8f0;color:#475569;border-radius:9px;
        padding:8px 15px;cursor:pointer;font-size:13px;user-select:none;transition:.15s}
   .tab:hover{border-color:#93c5fd;color:#2563eb}
   .tab.active{background:linear-gradient(135deg,#3b82f6,#4f46e5);color:#fff;border-color:transparent;font-weight:600}
+
+  /* 子 Tab */
+  .subtabs{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid #e2e8f0}
+  .subtab{background:none;border:none;color:#64748b;padding:8px 12px;cursor:pointer;
+          font-size:13px;user-select:none;transition:.15s;border-bottom:2px solid transparent}
+  .subtab:hover{color:#2563eb}
+  .subtab.active{color:#2563eb;border-bottom:2px solid #3b82f6;font-weight:600}
   .card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;
         flex:1;overflow:auto;box-shadow:0 1px 3px rgba(30,41,59,.06)}
   .foot{color:#64748b;font-size:11px;text-align:center;margin-top:10px;line-height:1.6}
@@ -74,16 +81,24 @@ const indexHTML = `<!DOCTYPE html>
   .btn{background:linear-gradient(135deg,#3b82f6,#4f46e5);color:#fff;border:none;border-radius:8px;
        padding:8px 15px;cursor:pointer;font-size:13px;margin-right:8px;font-weight:500;transition:.15s}
   .btn:hover{filter:brightness(.94)}
-  .btn:disabled{opacity:.6;cursor:wait}
+  .btn:disabled{opacity:.6;cursor:not-allowed}
   .btn.ghost{background:#fff;color:#475569;border:1px solid #e2e8f0}
   .btn.ghost:hover{border-color:#93c5fd;color:#2563eb;filter:none}
   select{background:#fff;color:#1e293b;border:1px solid #cbd5e1;border-radius:8px;
          padding:7px 10px;font-size:13px;margin-right:8px}
-  select:disabled{opacity:.6;cursor:wait}
+  select:disabled{opacity:.6;cursor:not-allowed}
+  input[type="url"],input[type="password"],input[type="text"]{
+    background:#fff;color:#1e293b;border:1px solid #cbd5e1;border-radius:8px;
+    padding:8px 12px;font-size:13px;font-family:inherit;
+    transition:border-color .15s,box-shadow .15s}
+  input[type="url"]:focus,input[type="password"]:focus,input[type="text"]:focus{
+    outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.1)}
+  input[type="url"]:disabled,input[type="password"]:disabled{
+    opacity:.6;cursor:not-allowed;background:#f8fafc}
 
   /* 友好结果卡 */
-  .friendly{background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:14px;margin-bottom:12px}
-  .fr-title{font-size:13px;color:#64748b;margin-bottom:8px}
+  .friendly{background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:12px;margin-bottom:10px}
+  .fr-title{font-size:14px;color:#0f172a;margin-bottom:8px;font-weight:700}
   .metrics{display:flex;flex-wrap:wrap;gap:10px}
   .metric{background:#fff;border:1px solid #e8eef6;border-radius:9px;padding:10px 14px;min-width:120px}
   .metric .k{font-size:11px;color:#64748b;margin-bottom:4px}
@@ -103,10 +118,12 @@ const indexHTML = `<!DOCTYPE html>
       white-space:pre-wrap;word-break:break-all;font-family:Consolas,monospace;
       font-size:12px;overflow:auto;max-height:320px}
   .muted{color:#64748b;font-size:12px;margin-top:10px}
-  .loading{color:#64748b}
+  .loading{color:#64748b;display:inline-flex;align-items:center;gap:8px}
+  .loading:before{content:"⟳";display:inline-block;animation:spin 1s linear infinite;font-size:16px}
+  @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
   .errbox{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:9px;padding:12px}
   .warnbox{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:9px;padding:10px 12px;font-size:13px;line-height:1.6}
-  .prow{padding:12px 0;border-bottom:1px solid #f1f5f9}
+  .prow{padding:10px 0;border-bottom:1px solid #f1f5f9}
   .prow:last-child{border-bottom:none}
   .phead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .ptitle{font-weight:600;font-size:14px}
@@ -133,8 +150,8 @@ const indexHTML = `<!DOCTYPE html>
 </style>
 </head>
 <body>
-  <h1><span class="brand"><img id="brandIcon" src="/assets/logo.png" alt="TailscaleZH"></span>__APP_NAME__ <small style="font-size:12px;color:#64748b">__APP_NAME_EN__</small></h1>
-  <div class="sub" id="hdr">主程序 v__APP_VERSION__ · Tailscale：读取中…</div>
+  <h1><span class="brand"><img id="brandIcon" src="/assets/logo.png" alt="TailscaleZH"></span><span style="color:#94a3b8;font-weight:400" aria-hidden="true">|</span>Tailscale Ver __APP_VERSION__</h1>
+  <div class="sub" id="hdr">依赖 tailscale：Ver 读取中…</div>
 
   <div class="topbar">
     <span class="bigdot off" id="cbDot"></span>
@@ -153,11 +170,11 @@ const indexHTML = `<!DOCTYPE html>
   </div>
 
   <div class="tabs">
-    <div class="tab active" data-tab="nodes" title="查看网络里所有设备，谁在线、怎么连">🌐 全网节点</div>
-    <div class="tab" data-tab="net" title="检测本机网络环境，评估直连条件">🩺 网络体检</div>
-    <div class="tab" data-tab="ping" title="测试到某台设备的连通和延迟">🔗 连接测试</div>
-    <div class="tab" data-tab="exit" title="让全部流量经某台设备出网，访问外网服务">🚪 出口节点</div>
-    <div class="tab" data-tab="help" title="查看安装依赖、运行关系与各组件版本">📖 使用说明</div>
+    <div class="tab active" data-tab="nodes" title="查看网络里所有设备，测试连通和延迟">全网节点</div>
+    <div class="tab" data-tab="net" title="检测本机网络环境，管理出口节点">网络配置</div>
+    <div class="tab" data-tab="prefs" title="DNS、本地网络访问、开机自启动等参数配置">参数配置</div>
+    <div class="tab" data-tab="register" title="注册本机到 Tailscale 官方或自建 Headscale 服务器">注册配置</div>
+    <div class="tab" data-tab="help" title="查看安装依赖、运行关系与各组件版本">使用说明</div>
   </div>
   <div class="card" id="content"><span class="loading">加载中…</span></div>
 
@@ -170,6 +187,7 @@ const appVersion=__APP_VERSION_JSON__;
 const loginServer=__LOGIN_SERVER_JSON__;
 const $=s=>document.querySelector(s);
 let curTab='nodes';
+let curSubTab={nodes:'status',net:'status',register:'browser'};  // 各页面的子 Tab 状态
 let statusCache=null;
 let headerToken=0, svcToken=0, connBusy=false, svcBusy=false;
 
@@ -177,7 +195,7 @@ let headerToken=0, svcToken=0, connBusy=false, svcBusy=false;
 async function api(op,arg){
   try{
     const q=arg?('?arg='+encodeURIComponent(arg)):'';
-    const mutation=['connect','disconnect','exitset','prefsset','svcstart','svcstop','svcrestart'].includes(op);
+    const mutation=['connect','disconnect','exitset','prefsset','autostartset','svcstart','svcstop','svcrestart'].includes(op);
     const r=await fetch('/api/'+op+q,{method:mutation?'POST':'GET'});
     if(!r.ok) return {ok:false,error:'HTTP '+r.status};
     return await r.json();
@@ -237,6 +255,7 @@ function backendText(b){
   if(b==="Running") return "已连接";
   if(b==="NeedsLogin") return "未登录";
   if(b==="Stopped") return "已停止";
+  if(b==="NeedsMachineAuth") return "等待审批";
   return b||"未知";
 }
 
@@ -249,30 +268,315 @@ function openProjectLink(event,url){
 
 function renderHelp(s){
   const backend=s&&s.version?('v'+esc(s.version)):'读取失败或未安装';
-  return '<div class="friendly"><div class="fr-title">版本说明</div>'+
-    '<div class="metrics"><div class="metric"><div class="k">主程序 · TailscaleZH</div><div class="v">v'+esc(appVersion)+'</div></div>'+
-    '<div class="metric"><div class="k">Tailscale 后台程序</div><div class="v">'+backend+'</div></div></div>'+
-    '<div class="muted">两个版本独立更新；Tailscale 版本取自当前后台，不是本工具版本。</div></div>'+
+  return '<div class="friendly"><div class="fr-title">版本信息</div>'+
+    '<div class="row" style="margin-bottom:0"><div class="metric" style="flex:1;margin:0"><div class="k">TailscaleZH</div><div class="v">v'+esc(appVersion)+'</div></div>'+
+    '<div class="metric" style="flex:1;margin:0"><div class="k">Tailscale 后台</div><div class="v">'+backend+'</div></div></div></div>'+
     '<div class="friendly"><div class="fr-title">安装依赖</div>'+
-    '<p style="line-height:1.8">需要 Windows 10/11（64 位）、Microsoft Edge WebView2 Runtime，以及官方 Tailscale CLI、后台服务和虚拟网卡驱动。WebView2 用于显示面板，后台与驱动负责实际联网。</p>'+
-    '<div class="warnbox" style="margin-top:10px">当前发行包已集成中文界面、管理与诊断功能，但未捆绑官方核心组件。首次使用仍需安装官方 Tailscale 和 WebView2（若系统尚未提供）。</div></div>'+
-    '<div class="friendly"><div class="fr-title">实际运行关系</div>'+
-    '<p style="line-height:1.8">本程序 → 官方 CLI → Tailscale 后台服务与驱动。运行不需要官方托盘 App，但仍依赖 CLI、后台服务、驱动和 WebView2；不能删除这些组件。</p>'+
-    '<div class="muted">连接时启用无人值守模式，退出官方 App 或注销用户后，后台仍可工作。断开只停止 VPN 连接，不停止后台服务；关闭本窗口会收起到托盘。</div></div>'+
+    '<p style="line-height:1.6;margin:0 0 8px"><b>系统要求：</b>Windows 10/11（64 位）</p>'+
+    '<p style="line-height:1.6;margin:0 0 8px"><b>必需组件：</b>WebView2 Runtime · Tailscale CLI + 后台服务 · 虚拟网卡驱动</p>'+
+    '<div class="warnbox" style="margin-bottom:8px">本程序未捆绑官方核心组件，首次使用需安装。</div>'+
+    '<p class="muted" style="margin:0"><a href="'+officialDownloadURL+'" rel="noopener noreferrer" onclick="return openRegistrationLink(event,this.href)">官方 Windows 下载</a></p></div>'+
+    '<div class="friendly"><div class="fr-title">运行关系</div>'+
+    '<p style="line-height:1.6;font-family:Consolas,monospace;background:#f8fafc;padding:8px;border-radius:6px;margin:0 0 8px">本程序 → 官方 CLI → 后台服务 → 虚拟网卡</p>'+
+    '<p style="line-height:1.6;margin:0 0 6px">运行不依赖官方托盘 App，但需要 CLI、后台服务、驱动和 WebView2。</p>'+
+    '<div class="muted" style="margin:0">关闭窗口会收起到托盘，断开连接只停止 VPN，不停止后台服务。</div></div>'+
     '<div class="friendly"><div class="fr-title">使用顺序</div>'+
-    '<p style="line-height:1.8">安装依赖 → 打开本程序 → 连接网络并完成登录 → 查看节点或测试连接。出口和 DNS 设置按需调整；没有当前链路证据时显示“待检测”。</p></div>';
+    '<ol style="line-height:1.8;margin:0 0 0 20px">'+
+    '<li>安装依赖（WebView2 + Tailscale）</li>'+
+    '<li>打开本程序</li>'+
+    '<li>连接网络并完成登录</li>'+
+    '<li>查看节点 / 测试连接</li></ol></div>';
 }
 
+const officialAccountURL='https://login.tailscale.com/start';
+const officialDownloadURL='https://tailscale.com/download/windows';
+let registerGeneration=0, registerTask=null, registerPoll=0, registerDeadline=0;
+let registerAuthURL='', registerMessage='', registerServer=loginServer, registerNeedsRefresh=false;
+let logoutExpectedServer='';
+
+function verifiedServer(raw){
+  if(typeof raw!=='string'||!/^https:\/\/[^\s\\]+$/.test(raw)) return '';
+  try{
+    const u=new URL(raw);
+    if(u.protocol==='https:'&&u.hostname&&!u.username&&!u.password&&!raw.includes('?')&&!raw.includes('#')) return raw;
+  }catch(e){}
+  return '';
+}
+function allowedAuthURL(raw){
+  if(typeof raw!=='string'||!/^https:\/\/[^\s\\]+$/.test(raw)) return '';
+  try{
+    const actual=verifiedServer(statusCache&&statusCache.server);
+    if(!actual) return '';
+    const u=new URL(raw), server=new URL(actual);
+    const authority=raw.slice(8).split(/[/?#]/)[0];
+    if(u.protocol==='https:'&&!u.username&&!u.password&&authority===u.host&&
+       (u.host===server.host||u.host==='login.tailscale.com')) return raw;
+  }catch(e){}
+  return '';
+}
+function openRegistrationLink(event,url){
+  event.preventDefault();
+  if(url!==officialAccountURL&&url!==officialDownloadURL&&!allowedAuthURL(url)) return false;
+  if(!window.openExternal){ toast('无法打开系统浏览器，请确认宿主桥可用。','err'); return false; }
+  try{ Promise.resolve(window.openExternal(url)).catch(()=>toast('打开系统浏览器失败。','err')); }
+  catch(e){ toast('打开系统浏览器失败。','err'); }
+  return false;
+}
+function renderRegister(){
+  const backend=statusCache&&statusCache.backend;
+  const backendText=backend==='Running'?'已连接':(backend==='Stopped'?'已停止':(backend==='NeedsLogin'?'未登录':(backend==='NeedsMachineAuth'?'等待审批':'未知')));
+  const actual=verifiedServer(statusCache&&statusCache.server);
+  const serverType=actual?(actual.includes('tailscale.com')?'Tailscale 官方':'自建 Headscale'):'未知';
+
+  let h='<div class="friendly"><div class="fr-title">当前状态</div>'+
+    '<div class="row" style="margin-bottom:8px"><div style="flex:1"><p style="margin:0 0 4px">状态：<b>'+backendText+'</b></p>'+
+    '<p style="margin:0 0 4px">服务器：<span id="actualServer" style="font-weight:600;color:#0f172a"></span></p>'+
+    '<p style="margin:0">服务器类型：<b>'+serverType+'</b></p></div></div>'+
+    '<div id="registerInfo" class="warnbox" role="status" style="margin:0 0 8px"></div>'+
+    '<div class="row" style="margin-bottom:0"><button id="registerRefresh" class="btn ghost" title="只读刷新当前状态，不重发注册或退出请求" onclick="refreshRegistration()">刷新状态</button>'+
+    '<button id="logoutButton" class="btn ghost" style="border-color:#fecaca;color:#b91c1c" title="退出当前服务器登录，确认风险后执行；不会自动注册" onclick="logoutMachine()" disabled>退出登录</button></div>'+
+    '<div id="logoutRisk" style="margin-top:10px"></div>'+
+    '<p class="muted" style="margin:8px 0 0"><a href="'+officialAccountURL+'" rel="noopener noreferrer" onclick="return openRegistrationLink(event,this.href)">官方账号注册</a></p></div>';
+
+  h+='<div class="subtabs">';
+  h+='<button class="subtab'+(curSubTab.register==='browser'?' active':'')+'" title="打开系统浏览器完成账号登录授权" onclick="switchSubTab(\'register\',\'browser\')">浏览器注册</button>';
+  h+='<button class="subtab'+(curSubTab.register==='authkey'?' active':'')+'" title="使用服务器端预生成的接入码注册" onclick="switchSubTab(\'register\',\'authkey\')">接入码注册</button>';
+  h+='</div>';
+
+  if(curSubTab.register==='browser'){
+    h+=renderBrowserRegister();
+  }else{
+    h+=renderAuthKeyRegister();
+  }
+
+  return h;
+}
+
+function renderBrowserRegister(){
+  return '<div class="friendly"><div class="fr-title">简介</div>'+
+    '<p style="margin:0">打开浏览器登录账号并授权，适合首次使用或桌面环境。</p></div>'+
+    '<details class="raw" style="margin-bottom:10px"><summary>查看详细步骤</summary><div class="rawbody">'+
+    '<ol style="line-height:1.8;margin:0 0 10px 20px">'+
+    '<li>输入服务器地址</li>'+
+    '<li>点击「浏览器注册」</li>'+
+    '<li>自动打开系统浏览器</li>'+
+    '<li>在浏览器中登录账号</li>'+
+    '<li>点击「授权」或「连接」</li>'+
+    '<li>返回本页等待注册完成（程序自动轮询状态）</li></ol>'+
+    '<b>服务器类型差异：</b>'+
+    '<table style="margin-top:8px"><thead><tr><th></th><th>Tailscale 官方</th><th>自建 Headscale</th></tr></thead><tbody>'+
+    '<tr><td><b>服务器地址</b></td><td>固定：https://controlplane.tailscale.com</td><td>自定义：如 https://headscale.example.com</td></tr>'+
+    '<tr><td><b>账号来源</b></td><td>Tailscale 官方账号</td><td>自建用户系统</td></tr>'+
+    '<tr><td><b>浏览器页面</b></td><td>login.tailscale.com</td><td>自建服务器登录页</td></tr>'+
+    '</tbody></table></div></details>'+
+    '<div class="row"><label for="registerServer" style="min-width:60px;font-weight:600">服务器</label>'+
+    '<input id="registerServer" type="url" maxlength="2048" autocomplete="off" spellcheck="false" aria-label="注册目标服务器" value="'+esc(registerServer)+'" oninput="setRegisterServer()" style="flex:1;min-width:200px"></div>'+
+    '<div class="row" style="margin-bottom:0"><button id="registerBrowser" class="btn" title="向目标服务器请求浏览器注册链接，打开系统浏览器完成登录" onclick="registerMachine(false)" disabled>浏览器注册</button></div>';
+}
+
+function renderAuthKeyRegister(){
+  return '<div class="friendly"><div class="fr-title">简介</div>'+
+    '<p style="margin:0">输入服务器端预先生成的接入码，无需浏览器，适合自动化部署。</p></div>'+
+    '<details class="raw" style="margin-bottom:10px"><summary>查看详细步骤</summary><div class="rawbody">'+
+    '<ol style="line-height:1.8;margin:0 0 10px 20px">'+
+    '<li>在服务器端生成接入码</li>'+
+    '<li>输入服务器地址和接入码</li>'+
+    '<li>点击「使用接入码注册」</li>'+
+    '<li>程序直接使用接入码向服务器注册</li></ol>'+
+    '<b>接入码生成方式：</b>'+
+    '<table style="margin-top:8px"><thead><tr><th></th><th>Tailscale 官方</th><th>自建 Headscale</th></tr></thead><tbody>'+
+    '<tr><td><b>生成方式</b></td><td>管理后台 Web 界面</td><td>命令行生成</td></tr>'+
+    '<tr><td><b>生成地址/命令</b></td><td>https://login.tailscale.com/admin/settings/keys</td><td>headscale preauthkeys create --user &lt;用户名&gt;</td></tr>'+
+    '<tr><td><b>接入码格式</b></td><td>tskey-auth-…</td><td>headscale-…</td></tr>'+
+    '</tbody></table></div></details>'+
+    '<div class="row" style="margin-bottom:8px"><label for="registerServer" style="min-width:60px;font-weight:600">服务器</label>'+
+    '<input id="registerServer" type="url" maxlength="2048" autocomplete="off" spellcheck="false" aria-label="注册目标服务器" value="'+esc(registerServer)+'" oninput="setRegisterServer()" style="flex:1;min-width:200px"></div>'+
+    '<div class="row" style="margin-bottom:0"><label for="registerKey" style="min-width:60px;font-weight:600">接入码</label>'+
+    '<input id="registerKey" type="password" maxlength="2048" autocomplete="off" spellcheck="false" aria-label="接入码" placeholder="仅本次提交，不保存" style="flex:1;min-width:200px">'+
+    '<button id="registerSubmit" class="btn" title="使用接入码注册本机，提交后立即清空" onclick="registerMachine(true)" disabled>使用接入码注册</button></div>';
+}
+
+function renderPrefs(){
+  return '<div class="friendly"><div class="fr-title">网络设置</div>'+
+    '<div class="prow"><div class="phead"><span class="ptitle">DNS 走 Tailscale <span class="scope">全局</span></span>'+
+    '<label class="switch"><input type="checkbox" id="swDNS" title="接受 Tailscale 管理后台配置的 DNS" aria-label="DNS 走 Tailscale" disabled><i></i></label></div>'+
+    '<div class="pdesc">接受管理后台配置的 DNS（含 MagicDNS 或分流 DNS）。</div></div>'+
+    '<div class="prow" style="border-bottom:none"><div class="phead"><span class="ptitle">允许访问本地网络 <span class="scope">仅走出口时</span></span>'+
+    '<label class="switch"><input type="checkbox" id="swLAN" title="使用出口节点时允许直连本地局域网" aria-label="允许访问本地网络" disabled><i></i></label></div>'+
+    '<div class="pdesc">开启后走出口仍可直连局域网设备（NAS/打印机等）。</div></div></div>'+
+    '<div class="friendly"><div class="fr-title">应用设置</div>'+
+    '<div class="prow" style="border-bottom:none"><div class="phead"><span class="ptitle">开机自启动 <span class="scope">当前用户</span></span>'+
+    '<label class="switch"><input type="checkbox" id="swAutostart" title="当前用户登录后启动到托盘，不改变网络连接" aria-label="开机自启动" disabled><i></i></label></div>'+
+    '<div class="pdesc">当前用户登录后启动到托盘，不改变网络连接。若被系统禁用，请到任务管理器的「启动应用」检查。</div></div></div>';
+}
+function setRegisterServer(){
+  if($('#registerServer')) registerServer=$('#registerServer').value;
+}
+function cancelLogout(){
+  logoutExpectedServer='';
+  if($('#logoutRisk')) $('#logoutRisk').innerHTML='';
+}
+async function refreshRegistration(){
+  if(connBusy||svcBusy||curTab!=='register'||document.hidden) return;
+  stopRegisterWait();
+  await loadHeader(()=>curTab==='register'&&!document.hidden);
+}
+function updateRegister(){
+  if(curTab!=='register'||!$('#registerInfo')) return;
+  const backend=statusCache&&statusCache.backend;
+  const actual=verifiedServer(statusCache&&statusCache.server);
+  if($('#actualServer')) $('#actualServer').textContent=actual||'未知（未核实）';
+  if(logoutExpectedServer&&logoutExpectedServer!==actual) cancelLogout();
+  let message=registerMessage||'可选择浏览器注册或使用接入码。';
+  if(!registerNeedsRefresh){
+    if(backend==='Running'||backend==='Stopped') message='本机已注册，无需重新注册。';
+    if(backend==='NeedsMachineAuth') message='本机正在等待设备审批，请联系当前服务器的管理员。';
+    if(!backend) message='状态读取失败，请刷新状态。';
+  }
+  const url=backend==='NeedsLogin'&&!registerNeedsRefresh?allowedAuthURL(registerAuthURL):'';
+  $('#registerInfo').innerHTML='当前状态：'+esc(backendText(backend))+'。'+esc(message)+
+    (url?' <a href="'+esc(url)+'" rel="noopener noreferrer" onclick="return openRegistrationLink(event,this.href)">打开登录页</a>':'');
+  const busy=connBusy||svcBusy||document.hidden;
+  const disabled=busy||registerNeedsRefresh||backend!=='NeedsLogin';
+  if($('#registerBrowser')) $('#registerBrowser').disabled=disabled;
+  if($('#registerSubmit')) $('#registerSubmit').disabled=disabled;
+  if($('#registerKey')) $('#registerKey').disabled=disabled;
+  if($('#registerServer')) $('#registerServer').disabled=busy;
+  if($('#registerRefresh')) $('#registerRefresh').disabled=busy;
+  const logoutDisabled=busy||registerNeedsRefresh||!actual||!['Running','Stopped','NeedsLogin','NeedsMachineAuth'].includes(backend);
+  if($('#logoutButton')) $('#logoutButton').disabled=logoutDisabled;
+  if($('#logoutConfirm')) $('#logoutConfirm').disabled=$('#logoutButton').disabled;
+}
+function stopRegisterWait(){
+  ++registerGeneration; ++headerToken;
+  cancelLogout();
+  clearTimeout(registerPoll); registerPoll=0; registerDeadline=0;
+  if(registerTask) registerTask.cancel();
+}
+function startRegisterPoll(){
+  const my=registerGeneration;
+  registerDeadline=Date.now()+120000;
+  const valid=()=>my===registerGeneration&&curTab==='register'&&!document.hidden&&Date.now()<registerDeadline;
+  const poll=async()=>{
+    registerPoll=0;
+    if(!valid()) return;
+    const s=await loadHeader(valid);
+    if(!valid()||!s||!['NeedsLogin','NeedsMachineAuth'].includes(s.backend)) return;
+    registerPoll=setTimeout(poll,Math.min(2000,registerDeadline-Date.now()));
+  };
+  registerPoll=setTimeout(poll,2000);
+}
+async function logoutMachine(confirmed=false){
+  if(connBusy||svcBusy||registerNeedsRefresh||curTab!=='register'||document.hidden) return;
+  const actual=verifiedServer(statusCache&&statusCache.server);
+  if(!actual||!['Running','Stopped','NeedsLogin','NeedsMachineAuth'].includes(statusCache&&statusCache.backend)) return;
+  if(!confirmed){
+    logoutExpectedServer=actual;
+    $('#logoutRisk').innerHTML='<div class="warnbox">退出 '+esc(actual)+' 将立即断网，并使本机登录失效；ephemeral（临时）节点可能被删除，无法直接恢复。退出后不会自动注册。'+
+      '<div class="row" style="margin-top:10px"><button id="logoutConfirm" class="btn" title="确认上述断网、登录失效和临时节点风险" onclick="logoutMachine(true)">确认退出登录</button>'+
+      '<button id="logoutCancel" class="btn ghost" title="取消退出，保持当前登录" onclick="cancelLogout()">取消</button></div></div>';
+    return;
+  }
+  if(logoutExpectedServer!==actual){ cancelLogout(); return; }
+  await registerMachine(false,actual);
+}
+async function registerMachine(byKey,logoutServer=''){
+  if(connBusy||svcBusy||registerNeedsRefresh||curTab!=='register'||document.hidden) return;
+  const logout=!!logoutServer;
+  if(logout&&(logoutExpectedServer!==logoutServer||verifiedServer(statusCache&&statusCache.server)!==logoutServer)) return;
+  if(!statusCache||(!logout&&statusCache.backend!=='NeedsLogin')){ updateRegister(); return; }
+  setRegisterServer();
+  const server=registerServer;
+  const keyEl=$('#registerKey');
+  let key=!logout&&byKey&&keyEl?keyEl.value:'';
+  if(keyEl) keyEl.value='';
+  if(!logout&&((byKey&&!key)||key.length>2048||!verifiedServer(server)||new TextEncoder().encode(JSON.stringify({key,server})).length>4096)){
+    registerMessage='请输入有效 HTTPS 目标服务器和接入码；接入码最多 2048 个字符，且请求不能超过 4 KiB。'; updateRegister(); return;
+  }
+  const body=logout?JSON.stringify({confirm:true,expectedServer:logoutServer}):JSON.stringify({key,server});
+  stopRegisterWait();
+  const my=registerGeneration, controller=new AbortController();
+  connBusy=true; $('#cbBtn').disabled=true; $('#svcStart').disabled=true; $('#svcStop').disabled=true;
+  registerNeedsRefresh=true; registerAuthURL='';
+  registerMessage=logout?'正在退出登录…':'正在请求注册…'; updateRegister();
+  let cancel, timer;
+  const cancelled=new Promise(resolve=>{cancel=()=>resolve(null);});
+  const task={op:logout?'logout':'register',server,actualServer:verifiedServer(statusCache.server),expectedServer:logoutServer,cancel(){
+    controller.abort(); cancel(); clearTimeout(timer);
+    if(registerTask===task){
+      registerTask=null; connBusy=false;
+      if(registerMessage==='正在请求注册…'||registerMessage==='正在退出登录…') registerMessage='请求已取消，请只读刷新状态后再操作。';
+      $('#cbBtn').disabled=svcBusy; refreshSvc(); updateRegister();
+    }
+  }};
+  registerTask=task;
+  timer=setTimeout(()=>{
+    if(registerTask!==task) return;
+    registerMessage=logout?'退出请求已超时，请只读刷新状态，不会自动重试。':'注册请求已超时，请只读刷新状态后重试。';
+    stopRegisterWait(); updateRegister();
+  },30000);
+  let refresh=false;
+  try{
+    const request=fetch('/api/'+task.op,{method:'POST',credentials:'same-origin',cache:'no-store',
+      headers:{'Content-Type':'application/json'},body,signal:controller.signal})
+      .then(async r=>r.ok?await r.json():{ok:false});
+    key='';
+    const r=await Promise.race([request,cancelled]);
+    if(my!==registerGeneration||!r||controller.signal.aborted) return;
+    if(!r.ok||!r.registration){
+      registerMessage=!logout&&typeof r.error==='string'&&(r.error.includes('接入码临时文件清理失败')||r.error.includes('接入码临时文件写入失败且清理失败'))
+        ?'接入码临时文件清理失败，请检查临时目录中的 tailscalezh-auth 文件。':(logout?'退出请求失败，请刷新状态，不会自动重试。':'注册请求失败，请刷新状态后重试。');
+      return;
+    }
+    const reg=r.registration;
+    if(logout){
+      if(reg.backend!=='NeedsLogin'){
+        registerMessage='退出返回状态未知，请只读刷新状态。'; return;
+      }
+      ++headerToken;
+      statusCache={backend:'NeedsLogin',server:reg.server,version:statusCache.version,self:{},peers:[]};
+      registerAuthURL=''; $('#registerKey').value='';
+      registerMessage='已退出登录。请确认目标服务器后手动注册。';
+      refresh=true;
+    }else{
+      if(!['Running','Stopped','NeedsLogin','NeedsMachineAuth'].includes(reg.backend)){
+        registerMessage='注册返回状态未知，请刷新状态。'; return;
+      }
+      ++headerToken;
+      statusCache={...statusCache,backend:reg.backend,server:reg.server,authURL:reg.authURL};
+      registerAuthURL=reg.backend==='NeedsLogin'?allowedAuthURL(reg.authURL):'';
+      registerMessage=reg.backend==='NeedsLogin'?'请在系统浏览器完成登录，然后返回本页。':'';
+      if(['NeedsLogin','NeedsMachineAuth'].includes(reg.backend)) startRegisterPoll();
+    }
+    registerNeedsRefresh=false;
+  }catch(e){
+    if(my===registerGeneration&&!controller.signal.aborted) registerMessage=logout?'退出请求失败，请刷新状态，不会自动重试。':'注册请求失败，请刷新状态后重试。';
+  }finally{
+    key=''; clearTimeout(timer);
+    if(registerTask===task){ ++headerToken; registerTask=null; connBusy=false; $('#cbBtn').disabled=svcBusy; refreshSvc(); }
+    if(my===registerGeneration){
+      if(statusCache) renderHeader(statusCache); updateRegister();
+      if(refresh) await loadHeader(()=>my===registerGeneration&&curTab==='register'&&!document.hidden);
+    }
+  }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ stopRegisterWait(); if($('#registerKey')) $('#registerKey').value=''; }
+  else if(curTab==='register'){ loadHeader(()=>curTab==='register'&&!document.hidden); }
+});
+
 // 顶部状态条 + 副标题
-async function loadHeader(){
+async function loadHeader(valid=()=>true){
   const my=++headerToken;
   const r=await api("status");
-  if(my!==headerToken) return null;
+  if(my!==headerToken||!valid()) return null;
   if(!r.ok||!r.status){
     statusCache=null;
+    if(registerTask) stopRegisterWait();
+    registerAuthURL=''; updateRegister();
     $("#cbDot").className="bigdot off";
     refreshSvc();
-    $("#hdr").textContent="主程序 v"+appVersion+" · Tailscale：读取失败";
+    $("#hdr").textContent="依赖 tailscale：Ver 读取失败";
     $("#cbState").textContent="读取失败";
     $("#cbMeta").textContent=r.error||"";
     // 失败时不锁死：给「重试状态」出路
@@ -283,8 +587,27 @@ async function loadHeader(){
   r.status.peers=r.status.peers||[];
   statusCache=r.status;
   const s=r.status;
+  if(registerTask&&((registerTask.op==='register'&&(s.backend!=='NeedsLogin'||
+       (verifiedServer(s.server)!==registerTask.actualServer&&verifiedServer(s.server)!==registerTask.server)))||
+     (registerTask.op==='logout'&&verifiedServer(s.server)!==registerTask.expectedServer))) stopRegisterWait();
+  if(!registerTask) registerNeedsRefresh=false;
+  if(s.backend==='NeedsLogin'){
+    registerAuthURL=allowedAuthURL(s.authURL);
+  }else{
+    registerAuthURL=''; registerMessage='';
+  }
+  if(!['NeedsLogin','NeedsMachineAuth'].includes(s.backend)){
+    clearTimeout(registerPoll); registerPoll=0; registerDeadline=0;
+    const old=$('#loginNotice'); if(old) old.remove();
+  }
+  updateRegister();
+  renderHeader(s);
+  refreshSvc();
+  return s;
+}
+function renderHeader(s){
   const running=s.backend==="Running";
-  $("#hdr").innerHTML="主程序 v"+esc(appVersion)+" · Tailscale v"+esc(s.version||"未知");
+  $("#hdr").textContent="依赖 tailscale：Ver "+(s.version||"未知");
 
   $("#cbDot").className="bigdot "+(running?"on":"off");
   let meta="Tailnet IP "+(s.self.ip||"—");
@@ -297,8 +620,6 @@ async function loadHeader(){
   if(running){ btn.textContent="断开连接"; btn.className="bigbtn disconnect"; }
   else if(s.backend==="NeedsLogin"){ $("#cbState").textContent="未登录"; btn.textContent="去登录"; btn.className="bigbtn connect"; }
   else { btn.textContent="连接网络"; btn.className="bigbtn connect"; }
-  refreshSvc();   // 同步刷新后台服务状态
-  return s;
 }
 
 // 后台服务状态 + 控制按钮（只有 启动/停止；「重启」= 停止再启动，已去掉）
@@ -313,14 +634,15 @@ function refreshSvc(){
     const s=r.service;
     el.textContent=SVC_TEXT[s.state]||s.state;
     el.className="svcstate "+s.state;
-    const canAct=s.installed&&!svcBusy&&!connBusy&&(s.state==='running'||s.state==='stopped');
+    const canAct=s.installed&&!svcBusy&&!connBusy&&!registerNeedsRefresh&&(s.state==='running'||s.state==='stopped');
     $("#svcStart").disabled=!canAct||s.running;
     $("#svcStop").disabled=!canAct||!s.running;
   });
 }
 
-// 停止服务：两步确认（第一次变红字“再次点击确认”，3 秒内再点才真正停），比 confirm() 克制
+// 停止服务：两步确认（第一次变红字"再次点击确认"，3 秒内再点才真正停），比 confirm() 克制
 function svcStopArm(){
+  if(svcBusy||connBusy||registerNeedsRefresh) return;
   const btn=$("#svcStop");
   if(!svcStopArmed){
     svcStopArmed=true;
@@ -336,36 +658,37 @@ function svcStopReset(){
   const btn=$("#svcStop"); btn.textContent="停止"; btn.style.color=""; btn.style.borderColor="";
 }
 async function svcDoStop(){
-  if(svcBusy||connBusy) return;
+  if(svcBusy||connBusy||registerNeedsRefresh) return;
   ++svcToken;
   svcBusy=true; $("#cbBtn").disabled=true; $("#svcStart").disabled=true;
   const btn=$("#svcStop"); btn.disabled=true; $("#svcState").textContent="正在停止…";
   const r=await api("svcstop");
-  if(!r.ok){ toast(friendlyErr(r.error)+"（停止服务需管理员权限，若弹出 UAC 请点“是”）","err"); }
+  if(!r.ok){ toast(friendlyErr(r.error)+"（停止服务需管理员权限，若弹出 UAC 请点「是」）","err"); }
   else { toast("后台服务已停止（VPN 已断开）","warn"); }
   svcBusy=false;
   await loadHeader();
 }
 
 async function svcStart(){
-  if(svcBusy||connBusy) return;
+  if(svcBusy||connBusy||registerNeedsRefresh) return;
   ++svcToken;
   svcBusy=true; $("#cbBtn").disabled=true; $("#svcStop").disabled=true;
   const btn=$("#svcStart"); btn.disabled=true; $("#svcState").textContent="正在启动…";
   const r=await api("svcstart");
-  if(!r.ok){ toast(friendlyErr(r.error)+"（启动服务需管理员权限，若弹出 UAC 请点“是”）","err"); }
+  if(!r.ok){ toast(friendlyErr(r.error)+"（启动服务需管理员权限，若弹出 UAC 请点「是」）","err"); }
   else { toast("后台服务已启动","ok"); }
   svcBusy=false;
   await loadHeader();
 }
 
 function renderNodes(s){
+  const peers=s.peers||[];
   let h='<div class="row">';
-  h+='<button class="btn ghost" title="重新读取全网节点和连接状态" onclick="showTab(\'nodes\')">🔄 刷新</button>';
-  h+='<span class="muted" style="margin:0">共 '+(s.peers.length+1)+' 个节点</span>';
+  h+='<button class="btn ghost" title="重新读取全网节点和连接状态" onclick="showTab(\'nodes\')">刷新</button>';
+  h+='<span class="muted" style="margin:0">共 '+(peers.length+1)+' 个节点</span>';
   h+='</div>';
   h+='<table><thead><tr><th>节点</th><th>Tailnet IP</th><th>系统</th><th>状态</th><th>连接方式</th></tr></thead><tbody>';
-  const rows=[{p:s.self,self:true}].concat(s.peers.map(p=>({p:p,self:false})));
+  const rows=[{p:s.self,self:true}].concat(peers.map(p=>({p:p,self:false})));
   for(const {p,self} of rows){
     h+='<tr class="'+(self?'self':'')+'">';
     h+='<td class="host">'+stateDot(p.online)+' '+esc(p.host)+(self?' <span class="badge relay">本机</span>':'')+
@@ -377,7 +700,7 @@ function renderNodes(s){
     h+='</tr>';
   }
   h+='</tbody></table>';
-  h+='<div class="muted">⚡ 直连=节点间点对点直通；🔀 经中继=流量经中继服务器转发（看“网络体检”里的中继延迟）。</div>';
+  h+='<div class="muted">⚡ 直连=节点间点对点直通；🔀 经中继=流量经中继服务器转发（看「网络体检」里的中继延迟）。</div>';
   return h;
 }
 
@@ -465,82 +788,119 @@ function friendlyPing(text,err){
 }
 
 let tabToken=0;   // 切页令牌：每次切页自增，旧的异步结果回来后发现令牌变了就丢弃
-async function showTab(tab){
+async function showTab(tab, keepSub=false){
+  setRegisterServer();
+  stopRegisterWait();
+  if($('#registerKey')) $('#registerKey').value='';
+  registerAuthURL=''; registerMessage='';
+  if(tab==='ping'){ tab='nodes'; curSubTab.nodes='speedtest'; }
+  else if(tab==='exit'){ tab='net'; curSubTab.net='exit'; }
+  else if(!keepSub){
+    if(tab==='nodes') curSubTab.nodes='status';
+    if(tab==='net') curSubTab.net='status';
+    if(tab==='register') curSubTab.register='browser';
+  }
   const my=++tabToken;   // 抢占令牌
   curTab=tab;
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===tab));
   const c=$("#content");
   // guard(): 异步回来后校验令牌，若期间又切了页则丢弃本次结果（避免慢页覆盖快页）
   const stale=()=>my!==tabToken;
-  if(tab==='help'){
+  if(tab==='register'){
+    c.innerHTML=renderRegister(); updateRegister();
+    await loadHeader(()=>!stale()&&!document.hidden);
+    if(!stale()) updateRegister();
+  }else if(tab==='help'){
     c.innerHTML=renderHelp(statusCache);
     const s=await loadHeader();
     if(stale()) return;
     c.innerHTML=renderHelp(s);
   }else if(tab==='nodes'){
-    c.innerHTML='<span class="loading">加载中…</span>';
-    const s=await loadHeader();
-    if(stale()) return;
-    c.innerHTML=s?renderNodes(s):'<div class="errbox">读取失败</div>';
-  }else if(tab==='net'){
-    c.innerHTML='<span class="loading">正在体检，约几秒…</span>';
-    const r=await api("netcheck");
-    if(stale()) return;
-    if(!r.ok){ c.innerHTML='<div class="errbox">体检失败：'+esc(r.error)+'</div>'; return; }
-    c.innerHTML=friendlyNetcheck(r.text)+
-      '<details class="raw"><summary>查看原始体检信息</summary><div class="rawbody"><pre>'+esc(r.text)+'</pre></div></details>';
-  }else if(tab==='ping'){
-    const s=await loadHeader();
-    if(stale()) return;
-    if(!s){ c.innerHTML='<div class="errbox">读取失败</div>'; return; }
-    let opts='';
-    for(const p of s.peers){ if(p.ip) opts+='<option value="'+esc(p.ip)+'">'+esc(p.host)+' ('+esc(p.ip)+')</option>'; }
-    c.innerHTML='<div class="row"><select id="pingTarget" title="选择要测试的设备">'+opts+'</select>'+
-      '<button class="btn" id="pingBtn" title="向选中的设备发包，测延迟和连通" onclick="doPing()">开始测试</button></div>'+
-      '<div id="pingOut"><div class="muted">'+(opts?'选择一个节点，点“开始测试”。':'暂无可测试节点。')+'</div></div>';
-    $("#pingBtn").disabled=!opts;
-  }else if(tab==='exit'){
-    const s=await loadHeader();
-    if(stale()) return;
-    c.innerHTML='<span class="loading">读取中…</span>';
-    if(!s){ c.innerHTML='<div class="errbox">读取失败，请切回全网节点重试。</div>'; return; }
-    const r=await api("exitlist");
-    if(stale()) return;
-    let h='';
-    // 当前出口状态（简洁）
-    const cur=(s&&s.peers.find(p=>p.exit))||null;
-    h+='<div class="friendly"><div class="fr-title">当前出口</div>';
-    if(cur){
-      h+='<div class="pingok">🚪 <b>'+esc(cur.host)+'</b>（'+esc(cur.ip)+'）'+
-         '<span class="muted" style="font-weight:400;margin-left:8px">本机所有流量经它转发</span></div>'+
-         '<div class="warnbox" style="margin-top:8px">它掉线 = 你断网。用完请关闭。</div>';
-    } else {
-      h+='<div class="muted" style="margin:0">未启用（流量走本机直连，最稳定）</div>';
+    // 全网节点：节点状态 + 节点测速
+    if(curSubTab.nodes==='status'){
+      c.innerHTML=renderSubTabs('nodes')+'<div id="subContent"><span class="loading">加载中…</span></div>';
+      const s=await loadHeader();
+      if(stale()) return;
+      $('#subContent').innerHTML=s?renderNodes(s):'<div class="errbox">读取失败</div>';
+    }else{  // speedtest
+      c.innerHTML=renderSubTabs('nodes')+'<div id="subContent"></div>';
+      const s=await loadHeader();
+      if(stale()) return;
+      if(!s){ $('#subContent').innerHTML='<div class="errbox">读取失败</div>'; return; }
+      let opts='';
+      for(const p of (s.peers||[])){ if(p.ip) opts+='<option value="'+esc(p.ip)+'">'+esc(p.host)+' ('+esc(p.ip)+')</option>'; }
+      $('#subContent').innerHTML='<div class="row"><select id="pingTarget" title="选择要测试的设备">'+opts+'</select>'+
+        '<button class="btn" id="pingBtn" title="向选中的设备发包，测延迟和连通" onclick="doPing()">开始测试</button></div>'+
+        '<div id="pingOut"><div class="muted">'+(opts?'选择一个节点，点「开始测试」。':'暂无可测试节点。')+'</div></div>';
+      $("#pingBtn").disabled=!opts;
     }
-    h+='</div>';
-    // 切换
-    h+='<div class="row"><select id="exitSel" title="选择出口节点，关闭表示不使用出口" style="min-width:240px"><option value="">（关闭出口节点）</option>';
-    if(s) for(const p of s.peers){ if((p.exitOpt||p.exit)&&p.ip) h+='<option value="'+esc(p.ip)+'"'+(cur&&p.ip===cur.ip?' selected':'')+'>'+esc(p.host)+' ('+esc(p.ip)+')</option>'; }
-    h+='</select><button class="btn" id="exitApply" title="应用所选出口；选择“关闭出口节点”并应用可停用" onclick="doExit()">应用</button></div>';
-    h+='<div class="muted" style="margin:4px 0 14px">切到某台机器 = 你上网的 IP 变成它的 IP；它离线时出网可能中断；实际可达性由出口的网络与策略决定。</div>';
-
-    // 相关设置（开关 + 作用域标注）——合并到本页，避免独立标签页分散。
-    // 开关紧挨标题文字（同一行，跟随标题宽度），不再右对齐。
-    h+='<div class="friendly"><div class="fr-title">相关设置（开关即生效）</div>'+
-       '<div class="prow"><div class="phead"><span class="ptitle">DNS 走 Tailscale <span class="scope">全局</span></span>'+
-       '<label class="switch"><input type="checkbox" id="swDNS" title="接受 Tailscale 管理后台配置的 DNS" aria-label="DNS 走 Tailscale" disabled><i></i></label></div>'+
-       '<div class="pdesc">接受管理后台配置的 DNS（含 MagicDNS 或分流 DNS），不经出口也生效。主要影响域名解析，通常不改变下载带宽；错误或慢 DNS 会让网站打开慢或失败，不保证访问特定网站。</div></div>'+
-       '<div class="prow"><div class="phead"><span class="ptitle">允许访问本地网络 <span class="scope">仅走出口时</span></span>'+
-       '<label class="switch"><input type="checkbox" id="swLAN" title="使用出口节点时允许直连本地局域网" aria-label="允许访问本地网络" disabled><i></i></label></div>'+
-       '<div class="pdesc">开启后，走出口时仍可直连你所在局域网（NAS/打印机等）。⚠ 安全项，按需开。</div></div>'+
-       '</div>';
-
-    // 原始列表折叠
-    h+='<details class="raw"><summary>查看出口节点原始列表</summary><div class="rawbody"><pre>'+
-       (r.ok?esc(r.text):esc(r.error))+'</pre></div></details>';
-    c.innerHTML=h;
+  }else if(tab==='net'){
+    // 网络配置：本机状态 + 出口切换
+    if(curSubTab.net==='status'){
+      c.innerHTML=renderSubTabs('net')+'<div id="subContent"><span class="loading">正在体检，约几秒…</span></div>';
+      const r=await api("netcheck");
+      if(stale()) return;
+      if(!r.ok){ $('#subContent').innerHTML='<div class="errbox">体检失败：'+esc(r.error)+'</div>'; return; }
+      $('#subContent').innerHTML=friendlyNetcheck(r.text)+
+        '<details class="raw"><summary>查看原始体检信息</summary><div class="rawbody"><pre>'+esc(r.text)+'</pre></div></details>';
+    }else{  // exit
+      c.innerHTML=renderSubTabs('net')+'<div id="subContent"><div id="exitNetwork"><span class="loading">读取中…</span></div><div id="exitRaw"></div></div>';
+      const s=await loadHeader();
+      if(stale()) return;
+      if(!s){ $('#exitNetwork').innerHTML='<div class="errbox">读取失败，请切回全网节点重试。</div>'; return; }
+      let h='';
+      // 1. 当前出口状态
+      const cur=(s&&s.peers.find(p=>p.exit))||null;
+      h+='<div class="friendly"><div class="fr-title">当前出口</div>';
+      if(cur){
+        h+='<div class="pingok"><b>'+esc(cur.host)+'</b>（'+esc(cur.ip)+'）'+
+           '<span class="muted" style="font-weight:400;margin-left:8px">本机所有流量经它转发</span></div>'+
+           '<div class="warnbox" style="margin-top:8px">它掉线 = 你断网。用完请关闭。</div>';
+      } else {
+        h+='<div class="muted" style="margin:0">未启用（流量走本机直连，最稳定）</div>';
+      }
+      h+='</div>';
+      // 2. 切换出口
+      h+='<div class="row"><select id="exitSel" title="选择出口节点，关闭表示不使用出口" style="min-width:240px"><option value="">（关闭出口节点）</option>';
+      if(s) for(const p of s.peers){ if((p.exitOpt||p.exit)&&p.ip) h+='<option value="'+esc(p.ip)+'"'+(cur&&p.ip===cur.ip?' selected':'')+'>'+esc(p.host)+' ('+esc(p.ip)+')</option>'; }
+      h+='</select><button class="btn" id="exitApply" title="应用所选出口；选择「关闭出口节点」并应用可停用" onclick="doExit()">应用</button></div>';
+      h+='<div class="muted" style="margin:4px 0 14px">切换后本机 IP 变为出口节点 IP；节点离线会导致断网。</div>';
+      $('#exitNetwork').innerHTML=h;
+      const r=await api("exitlist");
+      if(stale()) return;
+      // 3. 原始列表折叠
+      $('#exitRaw').innerHTML='<details class="raw"><summary>查看出口节点原始列表</summary><div class="rawbody"><pre>'+
+         (r.ok?esc(r.text):esc(r.error))+'</pre></div></details>';
+    }
+  }else if(tab==='prefs'){
+    // 参数配置：DNS + LAN + 自启动
+    c.innerHTML=renderPrefs();
     bindPrefSwitches(my);
+    bindAutostart(my);
   }
+}
+
+// 渲染子 Tab 导航
+function renderSubTabs(parentTab){
+  let h='<div class="subtabs">';
+  if(parentTab==='nodes'){
+    h+='<button class="subtab'+(curSubTab.nodes==='status'?' active':'')+'" title="查看节点在线状态与连接方式" onclick="switchSubTab(\'nodes\',\'status\')">节点状态</button>';
+    h+='<button class="subtab'+(curSubTab.nodes==='speedtest'?' active':'')+'" title="测试到选中节点的延迟和连通性" onclick="switchSubTab(\'nodes\',\'speedtest\')">节点测速</button>';
+  }else if(parentTab==='net'){
+    h+='<button class="subtab'+(curSubTab.net==='status'?' active':'')+'" title="检测本机 UDP、IPv4/IPv6 与中继延迟" onclick="switchSubTab(\'net\',\'status\')">本机状态</button>';
+    h+='<button class="subtab'+(curSubTab.net==='exit'?' active':'')+'" title="查看并切换当前出口节点" onclick="switchSubTab(\'net\',\'exit\')">出口切换</button>';
+  }else if(parentTab==='register'){
+    h+='<button class="subtab'+(curSubTab.register==='browser'?' active':'')+'" title="打开系统浏览器完成账号登录授权" onclick="switchSubTab(\'register\',\'browser\')">浏览器注册</button>';
+    h+='<button class="subtab'+(curSubTab.register==='authkey'?' active':'')+'" title="使用服务器端预生成的接入码注册" onclick="switchSubTab(\'register\',\'authkey\')">接入码注册</button>';
+  }
+  h+='</div>';
+  return h;
+}
+
+// 切换子 Tab
+async function switchSubTab(parentTab,subTab){
+  curSubTab[parentTab]=subTab;
+  await showTab(parentTab,true);
 }
 
 async function doPing(){
@@ -566,12 +926,20 @@ async function doPing(){
 
 // 出口切换：一键生效（页面已有风险横幅 + 文案说明，不再加二次确认）
 async function doExit(){
+  if(connBusy||svcBusy||registerNeedsRefresh) return;
   const btn=$("#exitApply"), sel=$("#exitSel");
   const target=sel.value, my=tabToken;
+  connBusy=true; ++headerToken;
+  $('#cbBtn').disabled=true; $('#svcStart').disabled=true; $('#svcStop').disabled=true; updateRegister();
   sel.disabled=true;
   btn.disabled=true; btn.textContent="切换中…";
-  const r=await api("exitset",target);
-  sel.disabled=false; btn.disabled=false; btn.textContent="应用";
+  let r;
+  try{ r=await api("exitset",target); }
+  finally{
+    connBusy=false; ++headerToken;
+    if(my===tabToken){ sel.disabled=false; btn.disabled=false; btn.textContent="应用"; }
+    if(statusCache) renderHeader(statusCache); refreshSvc(); updateRegister();
+  }
   if(r.ok){
     toast(target?"已启用出口 "+target+"（它掉线=断网）":"已关闭出口节点","ok");
     await loadHeader();
@@ -582,22 +950,37 @@ async function doExit(){
 // 开关回显 + 即时生效（点=立刻 set，成功出 toast，失败回弹勾选）
 async function bindPrefSwitches(my){
   const swD=$("#swDNS"), swL=$("#swLAN");
+  // 如果两个开关都不存在，直接返回
+  if(!swD&&!swL) return;
   const r=await api("prefs");
-  if(my!==tabToken||!swD||!swL) return;
+  if(my!==tabToken) return;
   if(r.ok&&r.pref){
-    swD.checked=r.pref.acceptDns;
-    swL.checked=r.pref.allowLanAccess;
-    swD.disabled=false; swL.disabled=false;
+    if(swD){ swD.checked=r.pref.acceptDns; swD.disabled=false; }
+    if(swL){ swL.checked=r.pref.allowLanAccess; swL.disabled=false; }
   }else{
     toast("读取偏好失败："+(r.error||""),"err");
-    swD.disabled=true; swL.disabled=true;
+    if(swD) swD.disabled=true;
+    if(swL) swL.disabled=true;
     return;
   }
   const wire=(sw,which,label)=>{
+    if(!sw) return;
     sw.addEventListener("change",async()=>{
       const on=sw.checked;
+      const current=$(which==='dns'?'#swDNS':'#swLAN');
+      if(my!==tabToken||sw!==current) return;
+      if(sw.disabled||connBusy||svcBusy||registerNeedsRefresh){ sw.checked=!on; return; }
+      connBusy=true; ++headerToken;
+      $('#cbBtn').disabled=true; $('#svcStart').disabled=true; $('#svcStop').disabled=true; updateRegister();
       sw.disabled=true;
-      const res=await api("prefsset",which+"="+(on?"1":"0"));
+      let res;
+      try{ res=await api("prefsset",which+"="+(on?"1":"0")); }
+      finally{
+        connBusy=false; ++headerToken;
+        if(statusCache) renderHeader(statusCache); refreshSvc(); updateRegister();
+      }
+      const currentAfter=$(which==='dns'?'#swDNS':'#swLAN');
+      if(my!==tabToken||sw!==currentAfter) return;
       sw.disabled=false;
       if(res.ok){ toast(label+(on?" 已开启":" 已关闭"),"ok"); }
       else { toast(friendlyErr(res.error),"err"); sw.checked=!on; }
@@ -607,33 +990,50 @@ async function bindPrefSwitches(my){
   wire(swL,"lan","允许访问本地网络");
 }
 
+async function bindAutostart(my){
+  const sw=$('#swAutostart');
+  if(!sw) return;
+  const valid=()=>my===tabToken&&sw===$('#swAutostart');
+  const hasState=r=>r.ok&&r.autostart&&typeof r.autostart.enabled==='boolean';
+  const r=await api('autostart');
+  if(!valid()) return;
+  if(!hasState(r)){
+    toast('读取开机自启动失败：'+(r.error||'返回状态无效'),'err'); return;
+  }
+  let enabled=r.autostart.enabled;
+  sw.checked=enabled; sw.disabled=false;
+  sw.addEventListener('change',async()=>{
+    if(!valid()||sw.disabled) return;
+    const on=sw.checked;
+    sw.disabled=true;
+    const res=await api('autostartset',on?'1':'0');
+    if(!valid()) return;
+    if(!res.ok||!hasState(res)){
+      toast('设置开机自启动失败：'+(res.error||'返回状态无效'),'err');
+      sw.checked=enabled; sw.disabled=false; return;
+    }
+    enabled=res.autostart.enabled;
+    sw.checked=enabled; sw.disabled=false;
+    toast('开机自启动已'+(enabled?'开启':'关闭'), 'ok');
+  });
+}
+
 async function toggleConn(){
   if(connBusy||svcBusy) return;
-  if(!statusCache){ await loadHeader(); return; }
+  if(!statusCache||registerNeedsRefresh){ await loadHeader(); return; }
+  if(['NeedsLogin','NeedsMachineAuth'].includes(statusCache.backend)){ await showTab('register'); return; }
   connBusy=true;
   ++headerToken;
   const s=statusCache;
   const running=s&&s.backend==="Running";
   const btn=$("#cbBtn");
   btn.disabled=true; btn.textContent=running?"正在断开…":"正在连接…";
-  const r=await api(running?"disconnect":"connect");
-  connBusy=false;
-  // 登录链接经宿主桥打开；普通浏览器另开标签，不替换管理面板。
-  if(!running && r.text){
-    const m=r.text.match(/https:\/\/[^\s<>"']+/);
-    let loginURL=null;
-    if(m){ try{ const u=new URL(m[0]), server=new URL(loginServer); if(u.protocol==='https:'&&(u.host===server.host||u.host==='login.tailscale.com')&&!u.username&&!u.password) loginURL=u.href; }catch(e){} }
-    if(loginURL){
-      const old=$("#loginNotice"); if(old) old.remove();
-      const div=document.createElement("div");
-      div.id="loginNotice";
-      div.className="warnbox"; div.style.marginBottom="12px";
-      div.innerHTML="需要在浏览器完成登录：<a href='"+esc(loginURL)+"' target='_blank' rel='noopener noreferrer' style='color:#1d4ed8;font-weight:600'>点击打开登录页</a>"+
-        "（登录完成后回到「全网节点」点「刷新」）。";
-      div.querySelector("a").onclick=e=>{ if(window.openExternal){ e.preventDefault(); Promise.resolve(window.openExternal(loginURL)).catch(err=>toast("打开登录页失败："+err,"err")); } };
-      const tabs=document.querySelector(".tabs");
-      if(tabs) tabs.parentNode.insertBefore(div, tabs);
-    }
+  let r;
+  try{ r=await api(running?"disconnect":"connect"); }
+  finally{ connBusy=false; btn.disabled=svcBusy; }
+  if(!running&&r.status&&['NeedsLogin','NeedsMachineAuth'].includes(r.status.backend)){
+    statusCache={...statusCache,...r.status};
+    await showTab('register'); return;
   }
   if(!r.ok){ toast(friendlyErr(r.error)+"（原始："+(r.error||"")+"）","err"); }
   await loadHeader();

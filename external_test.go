@@ -14,6 +14,19 @@ func TestExternalURLAllowlist(t *testing.T) {
 		ok  bool
 	}{
 		{appGitHubURL, true},
+		{"https://login.tailscale.com/start", true},
+		{"https://tailscale.com/download/windows", true},
+		{"https://tailscale.com/download/windows/", false},
+		{"https://tailscale.com/download/windows?redirect=1", false},
+		{"https://tailscale.com/download/windows#fragment", false},
+		{"https://tailscale.com/", false},
+		{"https://tailscale.com:443/download/windows", false},
+		{"https://TAILSCALE.com/download/windows", false},
+		{"https://user@tailscale.com/download/windows", false},
+		{"https://tailscale.com.evil.example/download/windows", false},
+		{"https://tailscale.com\\\\@evil.example/download/windows", false},
+		{" https://tailscale.com/download/windows", false},
+		{"https://tailscale.com/download/windows\n", false},
 		{"https://github.com/evil?redirect=1", false},
 		{"https://github.com.evil.example/", false},
 		{"https://user@github.com/", false},
@@ -45,6 +58,45 @@ func TestExternalURLAllowlist(t *testing.T) {
 	}
 }
 
+func TestExternalURLActualServerChangesAndUnavailable(t *testing.T) {
+	old := currentLoginServer
+	t.Cleanup(func() { currentLoginServer = old })
+	server := "https://a.example:8443"
+	currentLoginServer = func() (string, error) { return server, nil }
+	if err := validateExternalURL("https://a.example:8443/register/node"); err != nil {
+		t.Fatal(err)
+	}
+	server = "https://b.example:9443"
+	for _, tc := range []struct {
+		raw string
+		ok  bool
+	}{
+		{"https://a.example:8443/register/node", false},
+		{"https://b.example:9443/register/node", true},
+		{"https://c.example:9443/register/node", false},
+		{"https://b.example/register/node", false},
+		{"https://b.example:443/register/node", false},
+		{"https://B.example:9443/register/node", false},
+	} {
+		if err := validateExternalURL(tc.raw); (err == nil) != tc.ok {
+			t.Errorf("%s: err=%v, want allowed=%v", tc.raw, err, tc.ok)
+		}
+	}
+	for _, unavailable := range []string{"", "https://", "http://b.example:9443", "https://user@b.example:9443", "b.example:9443"} {
+		server = unavailable
+		for _, raw := range []string{"https://a.example:8443/a/node", "https://b.example:9443/a/node", "https://c.example/a/node", "https://login.tailscale.com/a/node"} {
+			if err := validateExternalURL(raw); err == nil {
+				t.Errorf("unavailable actual server %q allowed %s", server, raw)
+			}
+		}
+		for _, raw := range []string{appGitHubURL, "https://login.tailscale.com/start", "https://tailscale.com/download/windows"} {
+			if err := validateExternalURL(raw); err != nil {
+				t.Errorf("fixed public link depends on actual server %q: %s: %v", server, raw, err)
+			}
+		}
+	}
+}
+
 func TestExternalURLDefaultAndConfigFailure(t *testing.T) {
 	old := currentLoginServer
 	t.Cleanup(func() { currentLoginServer = old })
@@ -57,9 +109,15 @@ func TestExternalURLDefaultAndConfigFailure(t *testing.T) {
 	if err := validateExternalURL("https://headscale.example.com"); err == nil {
 		t.Fatal("unconfigured server allowed")
 	}
-	currentLoginServer = func() (string, error) { return "", errors.New("invalid configuration") }
-	if err := validateExternalURL(appGitHubURL); err != nil {
-		t.Fatal("GitHub documentation should not depend on backend configuration")
+	backendCalls := 0
+	currentLoginServer = func() (string, error) { backendCalls++; return "", errors.New("actual server unavailable") }
+	for _, raw := range []string{appGitHubURL, "https://login.tailscale.com/start", "https://tailscale.com/download/windows"} {
+		if err := validateExternalURL(raw); err != nil {
+			t.Fatalf("exact public link should not depend on backend configuration: %s: %v", raw, err)
+		}
+	}
+	if backendCalls != 0 {
+		t.Fatalf("fixed public links queried backend %d times", backendCalls)
 	}
 	if err := validateExternalURL("https://login.tailscale.com"); err == nil {
 		t.Fatal("configuration error ignored")

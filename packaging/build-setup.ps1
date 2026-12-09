@@ -1,9 +1,9 @@
 ﻿param(
     [string]$PayloadPath = (Join-Path (Split-Path $PSScriptRoot -Parent) 'TailscaleZH.exe'),
-    [string]$OutputDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) ('dist-setup-1.0.1-' + [guid]::NewGuid().ToString('N')))
+    [string]$OutputDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) ('dist-setup-1.0.6-' + [guid]::NewGuid().ToString('N')))
 )
 $ErrorActionPreference = 'Stop'
-$version = '1.0.1'
+$version = '1.0.6'
 
 function Assert-BuildPath([string]$Path) {
     if (-not [IO.Path]::IsPathRooted($Path) -or $Path.StartsWith('\\')) { throw '只接受本机绝对路径。' }
@@ -59,7 +59,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "C# 引导程序编译失败，退出码 $LASTEXITCODE。" }
     if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw '编译器未生成安装程序。' }
     $metadata = (Get-Item -LiteralPath $target).VersionInfo
-    if ($metadata.FileVersion -ne '1.0.1.0' -or $metadata.ProductName -ne 'TailscaleZH' -or $metadata.CompanyName -ne '1TaxChina') { throw '安装程序产品元数据校验失败。' }
+    if ($metadata.FileVersion -ne '1.0.6.0' -or $metadata.ProductName -ne 'TailscaleZH' -or $metadata.CompanyName -ne '1TaxChina') { throw '安装程序产品元数据校验失败。' }
     $hash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
     "$hash  $([IO.Path]::GetFileName($target))" | Set-Content -LiteralPath (Join-Path $OutputDirectory 'SHA256SUMS.txt') -Encoding ASCII
     Write-Host "已生成：$target"

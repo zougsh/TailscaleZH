@@ -1,4 +1,4 @@
-// tszh-tray：Tailscale 中文托盘管理工具。
+// TailscaleZH：Tailscale 中文托盘管理工具。
 // 托盘用 systray；面板用 WebView2 渲染真正的 HTML 图形界面（标签页/表格/按钮/下拉）。
 // 数据来自官方 tailscale CLI；面板走本地 HTTP 服务取数据。不改 Tailscale 二进制。
 // 单实例：二次启动时呼出已运行实例的面板并置前，不重复开进程。
@@ -6,6 +6,7 @@ package main
 
 import (
 	_ "embed"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -15,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"tszh-tray/tailscale"
+	"TailscaleZH/tailscale"
 
 	"github.com/energye/systray"
 	webview "github.com/jchv/go-webview2"
@@ -96,10 +97,19 @@ func onReady() {
 	mToggle.Click(func() {
 		go func() {
 			var err error
-			if st, statusErr := tailscale.GetStatus(); statusErr == nil && st.Backend == "Running" {
+			if st, statusErr := tailscale.GetStatus(); statusErr == nil && st.Backend == "NeedsLogin" {
+				summonPanel()
+				return
+			} else if statusErr == nil && st.Backend == "Running" {
 				_, err = tailscale.Down()
 			} else {
 				_, err = tailscale.Connect("")
+			}
+			var login *tailscale.LoginRequiredError
+			if errors.As(err, &login) {
+				summonPanel()
+				updateTooltip()
+				return
 			}
 			if err != nil {
 				messageBox(panelTitle, "操作失败："+err.Error())

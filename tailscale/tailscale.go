@@ -1,7 +1,6 @@
 package tailscale
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -74,26 +73,42 @@ func parseLoginServer(value string) (string, error) {
 	return strings.TrimRight(value, "/"), nil
 }
 
-// CurrentLoginServer 返回实际使用的服务器；未显式配置时读取后台已有偏好，不改变网络。
-func CurrentLoginServer() (string, error) {
-	if loginServerError != nil {
-		return "", loginServerError
-	}
-	if loginServerExplicit {
-		return LoginServer, nil
-	}
+// ActualLoginServer 只返回后台实际偏好；读取失败或尚无 ControlURL 时绝不冒充配置默认。
+func ActualLoginServer() (string, error) {
 	out, err := run("debug", "prefs")
 	if err != nil {
-		return "", fmt.Errorf("读取控制服务器失败: %w", err)
+		invalidateLogoutAuthorization()
+		return "", fmt.Errorf("无法读取实际控制服务器")
 	}
-	var prefs struct{ ControlURL string }
-	if err := json.Unmarshal([]byte(out), &prefs); err != nil {
-		return "", fmt.Errorf("解析控制服务器失败: %w", err)
+	p, err := readLoginPrefs(out)
+	if err != nil {
+		invalidateLogoutAuthorization()
+		return "", err
 	}
-	if prefs.ControlURL == "" {
-		return LoginServer, nil
+	observeLoginPrefs(p)
+	return p.actualServer()
+}
+
+// CurrentLoginServer 配置仅作为可确认的新设备默认；已有网络始终以实际偏好为准。
+func CurrentLoginServer() (string, error) {
+	out, err := run("debug", "prefs")
+	if err != nil {
+		invalidateLogoutAuthorization()
+		return "", fmt.Errorf("无法读取控制服务器")
 	}
-	return parseLoginServer(prefs.ControlURL)
+	p, err := readLoginPrefs(out)
+	if err != nil {
+		invalidateLogoutAuthorization()
+		return "", err
+	}
+	observeLoginPrefs(p)
+	if p.initial() {
+		if loginServerError != nil {
+			return "", loginServerError
+		}
+		return parseLoginServer(LoginServer)
+	}
+	return p.actualServer()
 }
 
 func resolveBin() string {
@@ -149,6 +164,8 @@ type Peer struct {
 // Status 全网状态（给前端 JSON）。
 type Status struct {
 	Backend string `json:"backend"`
+	Server  string `json:"server"`
+	AuthURL string `json:"authURL,omitempty"`
 	Version string `json:"version"`
 	Self    Peer   `json:"self"`
 	Peers   []Peer `json:"peers"`
@@ -184,6 +201,9 @@ func toPeer(p PeerRaw) Peer {
 }
 
 type PeerRaw struct {
+	ID             string   `json:"ID"`
+	PublicKey      string   `json:"PublicKey"`
+	UserID         int64    `json:"UserID"`
 	HostName       string   `json:"HostName"`
 	OS             string   `json:"OS"`
 	TailscaleIPs   []string `json:"TailscaleIPs"`
@@ -195,6 +215,7 @@ type PeerRaw struct {
 }
 
 type statusRaw struct {
+	AuthURL      string             `json:"AuthURL"`
 	Version      string             `json:"Version"`
 	BackendState string             `json:"BackendState"`
 	Self         PeerRaw            `json:"Self"`
@@ -205,13 +226,20 @@ type statusRaw struct {
 func GetStatus() (*Status, error) {
 	out, err := run("status", "--json")
 	if err != nil {
-		return nil, fmt.Errorf("status 失败: %w\n%s", err, out)
+		invalidateLogoutAuthorization()
+		return nil, fmt.Errorf("无法读取本机状态")
 	}
 	var raw statusRaw
-	if err := json.Unmarshal([]byte(out), &raw); err != nil {
-		return nil, fmt.Errorf("解析失败: %w", err)
+	if err := json.Unmarshal([]byte(out), &raw); err != nil || raw.BackendState == "" {
+		invalidateLogoutAuthorization()
+		return nil, fmt.Errorf("本机状态无效")
 	}
+	observeLoginState(&raw)
 	st := &Status{Backend: raw.BackendState, Version: raw.Version, Self: toPeer(raw.Self), Relay: raw.Self.Relay}
+	st.Server, _ = ActualLoginServer()
+	if raw.BackendState == "NeedsLogin" {
+		st.AuthURL = safeAuthURL(raw.AuthURL, st.Server)
+	}
 	st.Self.Conn = "本机"
 	keys := make([]string, 0, len(raw.Peers))
 	for k := range raw.Peers {
@@ -233,25 +261,35 @@ func ExitNodeList() (string, error) { return run("exit-node", "list") }
 // Up 使用无人值守模式，让后台不依赖官方 GUI 用户会话。
 // set 仅修改指定偏好；不使用 up --reset 重置 DNS、出口等配置。
 func Up(key string) (string, error) {
-	if loginServerError != nil {
-		return "", loginServerError
+	if key != "" {
+		result, err := Register(context.Background(), key, "")
+		if err != nil {
+			return "", err
+		}
+		return result.Message, nil
 	}
+	if !registrationLock.TryLock() {
+		return "", ErrRegistrationBusy
+	}
+	defer registrationLock.Unlock()
+	// 普通连接改变状态，也使此前退出授权失效。
+	invalidateLogoutAuthorization()
 	out, err := run("debug", "prefs")
 	if err != nil {
 		return out, fmt.Errorf("读取连接配置失败: %w", err)
 	}
-	var prefs struct {
-		ControlURL  string
-		Config      json.RawMessage
-		WantRunning bool
-		ForceDaemon bool
+	prefs, err := readLoginPrefs(out)
+	if err != nil {
+		return "", err
 	}
-	if err := json.Unmarshal([]byte(out), &prefs); err != nil {
-		return "", fmt.Errorf("解析连接配置失败: %w", err)
-	}
-	initial := prefs.ControlURL == "" || ((prefs.ControlURL == DefaultLoginServer || prefs.ControlURL == "https://login.tailscale.com") && bytes.Equal(bytes.TrimSpace(prefs.Config), []byte("null")))
-	if loginServerExplicit && !initial && strings.TrimRight(prefs.ControlURL, "/") != LoginServer {
-		return "", fmt.Errorf("当前已配置其他控制服务器，请明确切换网络后再连接")
+	observeLoginPrefs(prefs)
+	initial := prefs.initial()
+	if initial {
+		if loginServerError != nil {
+			return "", loginServerError
+		}
+	} else if _, err := prefs.actualServer(); err != nil {
+		return "", err
 	}
 	args := []string{"up"}
 	if initial {
@@ -267,9 +305,6 @@ func Up(key string) (string, error) {
 		if prefs.WantRunning && key == "" {
 			return "", waitForBackend("Running")
 		}
-	}
-	if key != "" {
-		args = append(args, "--authkey="+key)
 	}
 	out, err = runTimeout(60*time.Second, args...)
 	if err != nil {

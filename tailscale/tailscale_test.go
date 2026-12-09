@@ -21,6 +21,15 @@ func mockCommands(t *testing.T, f func(time.Duration, string, ...string) (string
 
 func mockLoginServer(t *testing.T, server string, explicit bool, err error) {
 	t.Helper()
+	logoutAuthorization.Lock()
+	oldAuthServer, oldSeen, oldPrefs, oldState := logoutAuthorization.server, logoutAuthorization.seenNetwork, logoutAuthorization.prefs, logoutAuthorization.state
+	logoutAuthorization.server, logoutAuthorization.seenNetwork = "", false
+	logoutAuthorization.Unlock()
+	t.Cleanup(func() {
+		logoutAuthorization.Lock()
+		logoutAuthorization.server, logoutAuthorization.seenNetwork, logoutAuthorization.prefs, logoutAuthorization.state = oldAuthServer, oldSeen, oldPrefs, oldState
+		logoutAuthorization.Unlock()
+	})
 	oldServer, oldExplicit, oldError := LoginServer, loginServerExplicit, loginServerError
 	LoginServer, loginServerExplicit, loginServerError = server, explicit, err
 	t.Cleanup(func() { LoginServer, loginServerExplicit, loginServerError = oldServer, oldExplicit, oldError })
@@ -38,7 +47,7 @@ func TestUpPreservesPreferences(t *testing.T) {
 		{"already unattended running", `{"ControlURL":"` + LoginServer + `","WantRunning":true,"ForceDaemon":true}`, [][]string{{"status", "--json"}}, false},
 		{"already unattended stopped", `{"ControlURL":"` + LoginServer + `","WantRunning":false,"ForceDaemon":true}`, [][]string{{"up"}, {"status", "--json"}}, false},
 		{"initial", `{"ControlURL":"","Config":null}`, [][]string{{"up", "--login-server=" + LoginServer, "--unattended=true"}, {"status", "--json"}}, false},
-		{"default initial", `{"ControlURL":"https://controlplane.tailscale.com","Config":null}`, [][]string{{"up", "--login-server=" + LoginServer, "--unattended=true"}, {"status", "--json"}}, false},
+		{"default initial", `{"ControlURL":"https://controlplane.tailscale.com","Config":null}`, [][]string{{"set", "--unattended=true"}, {"up"}, {"status", "--json"}}, false},
 		{"official logged in", `{"ControlURL":"https://controlplane.tailscale.com","Config":{}}`, [][]string{{"set", "--unattended=true"}, {"up"}, {"status", "--json"}}, false},
 		{"missing identity", `{"ControlURL":"https://controlplane.tailscale.com"}`, [][]string{{"set", "--unattended=true"}, {"up"}, {"status", "--json"}}, false},
 		{"existing headscale", `{"ControlURL":"https://headscale.example.com","Config":null}`, [][]string{{"set", "--unattended=true"}, {"up"}, {"status", "--json"}}, false},
@@ -46,6 +55,7 @@ func TestUpPreservesPreferences(t *testing.T) {
 		{"malformed", `not json`, nil, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			mockLoginServer(t, DefaultLoginServer, false, nil)
 			var calls [][]string
 			mockCommands(t, func(_ time.Duration, _ string, args ...string) (string, error) {
 				calls = append(calls, args)
@@ -64,6 +74,9 @@ func TestUpPreservesPreferences(t *testing.T) {
 			if (err != nil) != tc.fail {
 				t.Fatalf("error=%v", err)
 			}
+			if !tc.fail {
+				tc.calls = append(tc.calls, []string{"debug", "prefs"})
+			}
 			if !reflect.DeepEqual(calls[1:], tc.calls) && !(len(calls) == 1 && tc.fail) {
 				t.Fatalf("calls=%v want=%v", calls[1:], tc.calls)
 			}
@@ -77,7 +90,7 @@ func TestLoadLoginServer(t *testing.T) {
 	user := filepath.Join("appdata", "TailscaleZH", "config.json")
 	for _, tc := range []struct {
 		name, env, portable, user, want string
-		explicit, fail                 bool
+		explicit, fail                  bool
 	}{
 		{"default", "", "", "", DefaultLoginServer, false, false},
 		{"environment wins", "https://headscale.example.com:8443/", "not json", "not json", "https://headscale.example.com:8443", true, false},
@@ -134,13 +147,13 @@ func TestUpExplicitServer(t *testing.T) {
 		fail                bool
 	}{
 		{"initial headscale", "https://headscale.example.com", `{"ControlURL":"","Config":null}`, [][]string{{"up", "--login-server=https://headscale.example.com", "--unattended=true"}, {"status", "--json"}}, false},
-		{"default unconfigured", "https://headscale.example.com", `{"ControlURL":"https://controlplane.tailscale.com","Config":null}`, [][]string{{"up", "--login-server=https://headscale.example.com", "--unattended=true"}, {"status", "--json"}}, false},
-		{"legacy default unconfigured", "https://headscale.example.com", `{"ControlURL":"https://login.tailscale.com","Config":null}`, [][]string{{"up", "--login-server=https://headscale.example.com", "--unattended=true"}, {"status", "--json"}}, false},
+		{"default not initial", "https://headscale.example.com", `{"ControlURL":"https://controlplane.tailscale.com","Config":null}`, [][]string{{"set", "--unattended=true"}, {"up"}, {"status", "--json"}}, false},
+		{"legacy default not initial", "https://headscale.example.com", `{"ControlURL":"https://login.tailscale.com","Config":null}`, [][]string{{"set", "--unattended=true"}, {"up"}, {"status", "--json"}}, false},
 		{"same network trailing slash", "https://headscale.example.com", `{"ControlURL":"https://headscale.example.com/","WantRunning":true,"ForceDaemon":true}`, [][]string{{"status", "--json"}}, false},
-		{"official logged in", "https://headscale.example.com", `{"ControlURL":"https://controlplane.tailscale.com","Config":{}}`, nil, true},
-		{"official identity unknown", "https://headscale.example.com", `{"ControlURL":"https://controlplane.tailscale.com"}`, nil, true},
-		{"headscale to official", DefaultLoginServer, `{"ControlURL":"https://headscale.example.com","Config":null}`, nil, true},
-		{"port mismatch", "https://headscale.example.com:8443", `{"ControlURL":"https://headscale.example.com","Config":{}}`, nil, true},
+		{"official logged in", "https://headscale.example.com", `{"ControlURL":"https://controlplane.tailscale.com","Config":{}}`, [][]string{{"set", "--unattended=true"}, {"up"}, {"status", "--json"}}, false},
+		{"official identity unknown", "https://headscale.example.com", `{"ControlURL":"https://controlplane.tailscale.com"}`, [][]string{{"set", "--unattended=true"}, {"up"}, {"status", "--json"}}, false},
+		{"headscale to official", DefaultLoginServer, `{"ControlURL":"https://headscale.example.com","Config":null}`, [][]string{{"set", "--unattended=true"}, {"up"}, {"status", "--json"}}, false},
+		{"port mismatch", "https://headscale.example.com:8443", `{"ControlURL":"https://headscale.example.com","Config":{}}`, [][]string{{"set", "--unattended=true"}, {"up"}, {"status", "--json"}}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mockLoginServer(t, tc.server, true, nil)
@@ -163,32 +176,43 @@ func TestUpExplicitServer(t *testing.T) {
 }
 
 func TestCurrentLoginServer(t *testing.T) {
-	mockLoginServer(t, DefaultLoginServer, false, nil)
-	for _, tc := range []struct{ prefs, want string }{
-		{`{"ControlURL":"https://headscale.example.com:8443/"}`, "https://headscale.example.com:8443"},
-		{`{"ControlURL":""}`, DefaultLoginServer},
+	for _, tc := range []struct {
+		prefs, want string
+		fail        bool
+	}{
+		{`{"ControlURL":"https://actual.example:8443/","Config":{}}`, "https://actual.example:8443", false},
+		{`{"ControlURL":"","Config":null}`, "https://configured.example", false},
+		{`{"ControlURL":""}`, "", true},
+		{`{"ControlURL":"","Config":{}}`, "", true},
+		{`{"ControlURL":"","Config":null,"LoggedOut":true}`, "", true},
+		{`{"ControlURL":"https://controlplane.tailscale.com","Config":null}`, DefaultLoginServer, false},
+		{`not json`, "", true},
+		{`null`, "", true},
 	} {
-		mockCommands(t, func(_ time.Duration, _ string, args ...string) (string, error) {
-			if !reflect.DeepEqual(args, []string{"debug", "prefs"}) {
-				t.Fatal(args)
+		t.Run(tc.prefs, func(t *testing.T) {
+			mockLoginServer(t, "https://configured.example", true, nil)
+			mockCommands(t, func(_ time.Duration, _ string, args ...string) (string, error) {
+				if !reflect.DeepEqual(args, []string{"debug", "prefs"}) {
+					t.Fatal(args)
+				}
+				return tc.prefs, nil
+			})
+			got, err := CurrentLoginServer()
+			if got != tc.want || (err != nil) != tc.fail {
+				t.Fatalf("got=%q err=%v", got, err)
 			}
-			return tc.prefs, nil
 		})
-		if got, err := CurrentLoginServer(); err != nil || got != tc.want {
-			t.Fatalf("got=%q err=%v", got, err)
-		}
 	}
-	mockLoginServer(t, "https://headscale.example.com", true, nil)
-	mockCommands(t, func(time.Duration, string, ...string) (string, error) { t.Fatal("explicit config read prefs"); return "", nil })
-	if got, err := CurrentLoginServer(); err != nil || got != LoginServer {
-		t.Fatalf("got=%q err=%v", got, err)
+	mockLoginServer(t, "https://configured.example", true, errors.New("bad config"))
+	mockCommands(t, func(_ time.Duration, _ string, args ...string) (string, error) {
+		return `{"ControlURL":"https://actual.example","Config":{}}`, nil
+	})
+	if got, err := CurrentLoginServer(); err != nil || got != "https://actual.example" {
+		t.Fatalf("%s %v", got, err)
 	}
-	mockLoginServer(t, DefaultLoginServer, false, errors.New("invalid config"))
-	if _, err := CurrentLoginServer(); err == nil {
-		t.Fatal("ignored config error")
-	}
-	if _, err := Up(""); err == nil {
-		t.Fatal("ignored config error")
+	mockCommands(t, func(time.Duration, string, ...string) (string, error) { return "secret", errors.New("secret") })
+	if got, err := ActualLoginServer(); err == nil || got != "" || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("%s %v", got, err)
 	}
 }
 
@@ -253,7 +277,7 @@ func TestDownConfirmsStopped(t *testing.T) {
 	if _, err := Down(); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(calls, [][]string{{"down"}, {"status", "--json"}}) {
+	if !reflect.DeepEqual(calls, [][]string{{"down"}, {"status", "--json"}, {"debug", "prefs"}}) {
 		t.Fatalf("calls=%v", calls)
 	}
 }
@@ -274,7 +298,7 @@ func TestPGetCorpDNS(t *testing.T) {
 	}
 }
 func TestResolveBinSameDirectoryFirst(t *testing.T) {
-	exe := `C:\bundle\tszh-tray.exe`
+	exe := `C:\bundle\TailscaleZH.exe`
 	same := filepath.Join(filepath.Dir(exe), "tailscale.exe")
 	info, err := os.Stat(os.Args[0])
 	if err != nil {

@@ -8,14 +8,14 @@ import (
 )
 
 func TestBrandAndVersion(t *testing.T) {
-	if appVersion != "1.0.1" || appNameEN != "TailscaleZH" || appName != "Tailscale中文版" {
+	if appVersion != "1.0.6" || appNameEN != "TailscaleZH" || appName != "Tailscale中文版" {
 		t.Fatal("release identity mismatch")
 	}
 	page := renderPanel("https://headscale.example.com/</script>")
 	if strings.Contains(page, "__APP_") || strings.Contains(page, "__LOGIN_SERVER") || strings.Contains(page, "__GITHUB_URL__") {
 		t.Fatal("unrendered branding placeholders")
 	}
-	if !strings.Contains(page, `v"+esc(appVersion)`) || strings.Contains(page, "https://headscale.example.com/</script>") {
+	if panelTitle != "tailscale中文版" || !strings.Contains(page, "Tailscale Ver "+appVersion) || strings.Contains(page, "https://headscale.example.com/</script>") {
 		t.Fatal("missing version or unsafe server interpolation")
 	}
 	data, err := os.ReadFile("versioninfo.json")

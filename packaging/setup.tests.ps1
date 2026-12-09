@@ -27,6 +27,37 @@ function Expect-NativeFailure([string]$ScriptPath, [string]$Arguments) {
     $child.Dispose()
     return $result
 }
+# Compile the embedded helper without opening or querying any registry key.
+$nativeSource = $ast.Find({ param($node) $node -is [Management.Automation.Language.StringConstantExpressionAst] -and $node.Value.StartsWith('using System;') }, $true)
+Add-Type -TypeDefinition $nativeSource.Value
+# Run cleanup is independent of uninstall registration and always mocked.
+function Open-AutostartKey { throw 'Unsafe real Run registry access attempted by a fixture test.' }
+$script:runValue = $null
+$script:runKind = [Microsoft.Win32.RegistryValueKind]::String
+$script:runReadFailure = $false
+$script:runDeleteFailure = $false
+$script:runReads = 0
+$script:runDeletes = 0
+$script:runRace = $false
+$script:runRaw = $null
+function Read-AutostartValue { throw 'Unsafe raw registry access attempted by a fixture test.' }
+function Get-MockAutostartValue($Key, [int]$ExpectedLength) {
+    if ($Key -ne $script:runMock) { throw 'unexpected Run key' }
+    if ($script:runReadFailure) { throw 'mock Run read denied' }
+    if ($null -eq $script:runValue) { return $null }
+    $script:runReads++
+    $value = $script:runValue
+    if ($script:runRace -and $script:runReads -eq 2) { $value = '"C:\other\TailscaleZH.exe"' }
+    $data = [Text.Encoding]::Unicode.GetBytes($value + [char]0)
+    if ($null -ne $script:runRaw) { $data = $script:runRaw }
+    return [pscustomobject]@{ Type=[uint32]$script:runKind; Length=$data.Length; Data=$data }
+}
+$script:runMock = New-Object PSObject
+$script:runMock | Add-Member ScriptMethod GetValueNames { throw 'Decoded registry access forbidden: use raw bytes.' }
+$script:runMock | Add-Member ScriptMethod GetValueKind { throw 'Decoded registry access forbidden: use raw bytes.' }
+$script:runMock | Add-Member ScriptMethod GetValue { throw 'Decoded registry access forbidden: use raw bytes.' }
+$script:runMock | Add-Member ScriptMethod DeleteValue { param($Name,$Missing) if ($Name -cne 'TailscaleZH') { throw 'unowned value deletion' }; if ($script:runDeleteFailure) { throw 'mock Run delete denied' }; $script:runDeletes++; $script:runValue=$null }
+$script:runMock | Add-Member ScriptMethod Close { }
 $count = 0
 function Check([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw "FAILED: $Message" }
@@ -56,6 +87,51 @@ $fixture = Join-Path ([IO.Path]::GetTempPath()) ('TailscaleZH-tests-' + [guid]::
 New-Item -ItemType Directory -Path $fixture | Out-Null
 Write-Host "Fixture path=$fixture; no background processes, GUI, registry or service mutations."
 try {
+    Reject { Open-AutostartKey } 'registry tripwire defaults to rejecting real access'
+    Reject { Read-AutostartValue } 'raw registry tripwire defaults to rejecting real access'
+    function Open-AutostartKey { return $script:runMock }
+    function Read-AutostartValue($Key, [int]$ExpectedLength) { return Get-MockAutostartValue $Key $ExpectedLength }
+    $runRoot = Join-Path $fixture 'owned install'
+    $ownedRun = '"' + (Join-Path $runRoot 'TailscaleZH.exe') + '"'
+    foreach ($value in @($null, '"C:\other\TailscaleZH.exe"', ('"' + (Join-Path $runRoot 'tszh-tray.exe') + '"'), ($ownedRun + ' --hidden'), (Join-Path $runRoot 'TailscaleZH.exe'))) {
+        $script:runValue = $value
+        Remove-OwnedAutostart $runRoot
+        Check ($script:runDeletes -eq 0) 'absent or non-owned Run value retained'
+    }
+    $script:runValue = $ownedRun
+    foreach ($kind in @([Microsoft.Win32.RegistryValueKind]::ExpandString, [Microsoft.Win32.RegistryValueKind]::DWord, [Microsoft.Win32.RegistryValueKind]::Binary)) {
+        $script:runKind = $kind
+        Remove-OwnedAutostart $runRoot
+        Check ($script:runDeletes -eq 0) 'non REG_SZ Run value retained'
+    }
+    $script:runKind = [Microsoft.Win32.RegistryValueKind]::String
+    $validBytes = [Text.Encoding]::Unicode.GetBytes($ownedRun + [char]0)
+    foreach ($malformed in @(
+        [pscustomobject]@{Name='missing NUL'; Data=[Text.Encoding]::Unicode.GetBytes($ownedRun)},
+        [pscustomobject]@{Name='odd byte count'; Data=[byte[]]($validBytes + [byte]1)},
+        [pscustomobject]@{Name='extra NUL'; Data=[Text.Encoding]::Unicode.GetBytes($ownedRun + [char]0 + [char]0)},
+        [pscustomobject]@{Name='trailing data'; Data=[Text.Encoding]::Unicode.GetBytes($ownedRun + [char]0 + 'other')}
+    )) {
+        $script:runRaw = $malformed.Data
+        Remove-OwnedAutostart $runRoot
+        Check ($script:runDeletes -eq 0) ("malformed REG_SZ retained: " + $malformed.Name)
+    }
+    $script:runRaw = $null
+    $script:runReadFailure = $true
+    Reject { Remove-OwnedAutostart $runRoot } 'Run read failure propagates'
+    $script:runReadFailure = $false
+    $script:runDeleteFailure = $true
+    Reject { Remove-OwnedAutostart $runRoot } 'Run deletion failure propagates'
+    $script:runDeleteFailure = $false
+    $script:runRace = $true; $script:runReads = 0
+    Remove-OwnedAutostart $runRoot
+    Check ($script:runDeletes -eq 0) 'changed Run ownership is reread and retained'
+    $script:runRace = $false
+    Remove-OwnedAutostart $runRoot
+    Check ($script:runDeletes -eq 1 -and $null -eq $script:runValue) 'only exact owned REG_SZ Run value deleted'
+    Remove-OwnedAutostart $runRoot
+    Check ($script:runDeletes -eq 1) 'Run cleanup is idempotent'
+    function Open-AutostartKey { throw 'Unsafe real Run registry access attempted by a fixture test.' }
     $source = Join-Path $fixture 'source'
     $root = Join-Path $fixture '中文 app & quoted path'
     New-Item -ItemType Directory -Path $source | Out-Null
@@ -71,7 +147,7 @@ try {
     $registration = Get-Registration $root
     $expected = '"' + $env:SystemRoot + '\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + (Join-Path $root 'setup.ps1') + '" -Action Uninstall'
     Check ($registration.UninstallString -ceq $expected) 'uninstall path fully quoted, with explicit PowerShell interpreter'
-    Check ($registration.InstallLocation -ceq $root -and $registration.DisplayVersion -ceq '1.0.1') 'registration location/version'
+    Check ($registration.InstallLocation -ceq $root -and $registration.DisplayVersion -ceq '1.0.6') 'registration location/version'
     $before = (Get-FileHash -LiteralPath (Join-Path $root 'TailscaleZH.exe')).Hash
     $script:processes = @([pscustomobject]@{ExecutablePath=(Join-Path $root 'TailscaleZH.exe')})
     Reject { Invoke-Setup 'Install' $root $true $source } 'running owned app blocks upgrade'
@@ -176,7 +252,7 @@ try {
         & $compiler /nologo /target:winexe /platform:x64 '/reference:System.Windows.Forms.dll' '/reference:System.IO.Compression.dll' '/reference:System.IO.Compression.FileSystem.dll' ('/resource:' + $zipPath + ',payload.zip') ('/out:' + $exe) $bootstrap
         if ($LASTEXITCODE -ne 0) { throw 'Bootstrap fixture compilation failed.' }
         $metadata = (Get-Item -LiteralPath $exe).VersionInfo
-        Check ($metadata.FileVersion -ceq '1.0.1.0' -and $metadata.ProductVersion -ceq '1.0.1') 'bootstrap file/product version'
+        Check ($metadata.FileVersion -ceq '1.0.6.0' -and $metadata.ProductVersion -ceq '1.0.6') 'bootstrap file/product version'
         $child = Start-Process -FilePath $exe -ArgumentList '/verify' -WindowStyle Hidden -PassThru
         if (-not $child.WaitForExit(30000)) { $child.Kill(); $child.WaitForExit(); throw 'Bootstrap /verify timeout.' }
         $child.Refresh()

@@ -1,4 +1,4 @@
-module tszh-tray
+module TailscaleZH
 
 go 1.27.0
 

@@ -13,9 +13,9 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("1TaxChina")]
 [assembly: AssemblyProduct("TailscaleZH")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 1TaxChina")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
-[assembly: AssemblyInformationalVersion("1.0.1")]
+[assembly: AssemblyVersion("1.0.6.0")]
+[assembly: AssemblyFileVersion("1.0.6.0")]
+[assembly: AssemblyInformationalVersion("1.0.6")]
 
 internal static class SetupBootstrap
 {
@@ -59,7 +59,7 @@ internal static class SetupBootstrap
             MessageBox.Show("安装失败：" + error, "TailscaleZH 安装程序", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
-        MessageBox.Show("Tailscale中文版 / TailscaleZH 1.0.1 中文外壳已安装。\n\n本包不含官方 VPN 后台或驱动；复用已有官方 Tailscale 服务，不更改其状态。若尚未安装官方客户端，请访问 https://tailscale.com/download/windows 。\n\n应用未自动启动，请从桌面或开始菜单手动打开。", "TailscaleZH 安装程序", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show("Tailscale中文版 / TailscaleZH 1.0.6 中文外壳已安装。\n\n本包不含官方 VPN 后台或驱动；复用已有官方 Tailscale 服务，不更改其状态。若尚未安装官方客户端，请访问 https://tailscale.com/download/windows 。\n\n应用未自动启动，请从桌面或开始菜单手动打开。", "TailscaleZH 安装程序", MessageBoxButtons.OK, MessageBoxIcon.Information);
         return 0;
     }
 

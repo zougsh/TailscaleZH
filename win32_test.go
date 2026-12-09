@@ -9,8 +9,24 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+func TestCopyUTF16Fixed(t *testing.T) {
+	var dst [4]uint16
+	copyUTF16Fixed(dst[:], "abcdef")
+	if dst[3] != 0 {
+		t.Fatal("truncated string is not null-terminated")
+	}
+	if got := windows.UTF16ToString(dst[:]); got != "abc" {
+		t.Fatalf("truncated string = %q, want %q", got, "abc")
+	}
+	var one [1]uint16
+	copyUTF16Fixed(one[:], "x")
+	if one[0] != 0 {
+		t.Fatal("single-cell buffer must remain null")
+	}
+}
+
 func TestLaunchEventAutoResets(t *testing.T) {
-	name := fmt.Sprintf(`Local\tszh-tray-test-%d-%d`, os.Getpid(), time.Now().UnixNano())
+	name := fmt.Sprintf(`Local\TailscaleZH-test-%d-%d`, os.Getpid(), time.Now().UnixNano())
 	h, err := createLaunchEvent(name)
 	if err != nil {
 		t.Fatal(err)

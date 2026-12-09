@@ -166,5 +166,24 @@ func Connect(key string) (string, error) {
 			return out, err
 		}
 	}
-	return Up(key)
+	if key == "" {
+		status, err := GetStatus()
+		if err != nil {
+			return "", errors.New("无法读取本机连接状态")
+		}
+		if status.Backend == "NeedsLogin" {
+			return "", &LoginRequiredError{Status: status}
+		}
+		if status.Backend == "NeedsMachineAuth" {
+			return "", errors.New("设备等待管理员审批，请勿重新注册")
+		}
+	}
+	out, err := Up(key)
+	if err != nil && key == "" {
+		if status, statusErr := GetStatus(); statusErr == nil && status.Backend == "NeedsLogin" {
+			return "", &LoginRequiredError{Status: status}
+		}
+		return "", errors.New("连接未完成，请检查本机状态或前往注册页面登录")
+	}
+	return out, err
 }

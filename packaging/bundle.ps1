@@ -92,7 +92,7 @@ try {
             Assert-Bundle $stage
             $dist = Join-Path (Split-Path $root -Parent) 'dist'
             New-Item -ItemType Directory -Force -Path $dist | Out-Null
-            $zip = Join-Path $dist "TailscaleZH-1.0.1-backend-$TailscaleVersion.zip"
+            $zip = Join-Path $dist "TailscaleZH-1.0.3-backend-$TailscaleVersion.zip"
             if (Test-Path -LiteralPath $zip) { throw "Output already exists; refusing to overwrite: $zip" }
             Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
             Write-Host "Created $zip"

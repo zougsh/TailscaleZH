@@ -74,9 +74,29 @@ func setupToast() error {
 	return registerToastIdentity(key, panelTitle, logo)
 }
 
+func toastEnabled() bool {
+	key, err := registry.OpenKey(registry.CURRENT_USER,
+		`Software\Microsoft\Windows\CurrentVersion\PushNotifications`, registry.QUERY_VALUE)
+	if err != nil {
+		return true
+	}
+	defer key.Close()
+	v, _, err := key.GetIntegerValue("ToastEnabled")
+	if err != nil {
+		return true
+	}
+	return v != 0
+}
+
 func showPanelToast(title, msg string) error {
 	if err := setupToast(); err != nil {
 		return err
+	}
+	if !toastEnabled() {
+		if err := showTrayBalloon(title, msg); err != nil {
+			return fmt.Errorf("show balloon: %w", err)
+		}
+		return nil
 	}
 	n := toast.Notification{
 		AppID:   appAUMID,
@@ -84,7 +104,11 @@ func showPanelToast(title, msg string) error {
 		Message: msg,
 	}
 	if err := n.Push(); err != nil {
-		return fmt.Errorf("show toast: %w", err)
+		// Toast 失败，降级到 Shell_NotifyIcon 气泡
+		if balloonErr := showTrayBalloon(title, msg); balloonErr != nil {
+			return fmt.Errorf("show toast: %w (balloon fallback: %w)", err, balloonErr)
+		}
+		return nil
 	}
 	return nil
 }

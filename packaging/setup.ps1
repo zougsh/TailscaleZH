@@ -3,7 +3,7 @@
     [string]$InstallRoot
 )
 $ErrorActionPreference = 'Stop'
-$AppVersion = '1.0.1'
+$AppVersion = '1.0.6'
 $AppId = 'TailscaleZH.UserShell.v1'
 $PayloadNames = @('TailscaleZH.exe','setup.ps1','uninstall.cmd','LICENSE','README.md','THIRD_PARTY_NOTICES.txt')
 $MarkerName = '.tailscalezh-owner.json'
@@ -25,6 +25,64 @@ function Assert-NoLinks([string]$Path) {
         if ($parent -eq $current) { break }
         $current = $parent
     }
+}
+function Open-AutostartKey {
+    return [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Run', $true)
+}
+function Read-AutostartValue($Key, [int]$ExpectedLength) {
+    if (-not ('TailscaleZH.RawRunValue' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
+namespace TailscaleZH {
+    public sealed class RawRunValue {
+        public uint Type;
+        public uint Length;
+        public byte[] Data;
+        [DllImport("advapi32.dll", EntryPoint="RegQueryValueExW", CharSet=CharSet.Unicode, ExactSpelling=true)]
+        private static extern int Query(SafeRegistryHandle key, string name, IntPtr reserved, out uint type, byte[] data, ref uint length);
+        public static RawRunValue Read(RegistryKey key, int expectedLength) {
+            uint type, length = 0;
+            int status = Query(key.Handle, "TailscaleZH", IntPtr.Zero, out type, null, ref length);
+            if (status == 2) return null;
+            if (status != 0) throw new Win32Exception(status);
+            var value = new RawRunValue { Type=type, Length=length };
+            if (type != 1 || length != expectedLength) return value;
+            var data = new byte[expectedLength];
+            status = Query(key.Handle, "TailscaleZH", IntPtr.Zero, out type, data, ref length);
+            if (status != 0) throw new Win32Exception(status);
+            value.Type = type;
+            value.Length = length;
+            value.Data = data;
+            return value;
+        }
+    }
+}
+'@
+    }
+    return [TailscaleZH.RawRunValue]::Read($Key, $ExpectedLength)
+}
+function Test-OwnedAutostart($Key, [string]$Command) {
+    $expected = [Text.Encoding]::Unicode.GetBytes($Command + [char]0)
+    $value = Read-AutostartValue $Key $expected.Length
+    if ($null -eq $value -or $value.Type -ne 1 -or $value.Length -ne $expected.Length -or $null -eq $value.Data -or $value.Data.Length -ne $expected.Length) { return $false }
+    for ($i = 0; $i -lt $expected.Length; $i++) {
+        if ($value.Data[$i] -ne $expected[$i]) { return $false }
+    }
+    return $true
+}
+function Remove-OwnedAutostart([string]$Root) {
+    $command = '"' + (Join-Path (Get-FullPath $Root) 'TailscaleZH.exe') + '"'
+    $key = Open-AutostartKey
+    if ($null -eq $key) { return }
+    try {
+        if (-not (Test-OwnedAutostart $key $command)) { return }
+        # Reread ownership immediately before deleting just this value, never the Run key.
+        if (Test-OwnedAutostart $key $command) { $key.DeleteValue('TailscaleZH', $true) }
+    } finally { $key.Close() }
 }
 function Get-Registration([string]$Root) {
     return [ordered]@{
@@ -130,6 +188,7 @@ function Invoke-Setup([string]$Mode, [string]$Root, [bool]$Isolated, [string]$So
     }
     if ($Mode -eq 'Uninstall') {
         if (-not $Isolated) {
+            Remove-OwnedAutostart $Root
             foreach ($path in $shortcuts) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }
             if (Test-Path -LiteralPath $RegistryPath) { Remove-Item -LiteralPath $RegistryPath }
         }

@@ -4,8 +4,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path (Split-Path $root -Parent) 'dist\TailscaleZH-1.0.1' }
-$version = '1.0.1'
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path (Split-Path $root -Parent) 'dist\TailscaleZH-1.0.6' }
+$version = '1.0.6'
 if (Test-Path -LiteralPath $OutputDirectory) { throw "Release directory already exists; refusing to overwrite: $OutputDirectory" }
 $exe = Join-Path $root 'TailscaleZH.exe'
 foreach ($path in @($SetupPath,$exe)) {
@@ -32,12 +32,12 @@ try {
         Assert-PublicFile (Join-Path $root $file)
         Copy-Item -LiteralPath (Join-Path $root $file) -Destination $portable
     }
-    $sourceFiles = @('go.mod','go.sum','branding.go','branding_test.go','main.go','win32.go','win32_test.go','toast.go','toast_test.go','external.go','external_test.go','api.go','api_test.go','ui.go','genicon.go','icon.ico','rsrc_windows_amd64.syso','versioninfo.json','build.bat','README.md','RELEASE_NOTES.md','LICENSE','THIRD_PARTY_NOTICES.txt','config.example.json','.gitignore')
+    $sourceFiles = @('go.mod','go.sum','branding.go','branding_test.go','main.go','win32.go','win32_test.go','toast.go','toast_test.go','external.go','external_test.go','api.go','api_test.go','autostart.go','autostart_test.go','ui.go','genicon.go','icon.ico','rsrc_windows_amd64.syso','versioninfo.json','build.bat','README.md','RELEASE_NOTES.md','LICENSE','THIRD_PARTY_NOTICES.txt','config.example.json')
     foreach ($file in $sourceFiles) {
         Assert-PublicFile (Join-Path $root $file)
         Copy-Item -LiteralPath (Join-Path $root $file) -Destination $source
     }
-    foreach ($dir in @('assets','tailscale','tests','.github')) {
+    foreach ($dir in @('assets','tailscale','tests')) {
         Copy-Item -LiteralPath (Join-Path $root $dir) -Destination $source -Recurse
     }
     $packageSource = Join-Path $source 'packaging'

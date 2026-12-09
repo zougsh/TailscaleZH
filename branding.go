@@ -9,7 +9,7 @@ import (
 const (
 	appName      = "Tailscale中文版"
 	appNameEN    = "TailscaleZH"
-	appVersion   = "1.0.1"
+	appVersion   = "1.0.6"
 	appPublisher = "1TaxChina"
 	appCopyright = "© 2026 1TaxChina · MIT · 非 Tailscale 官方客户端"
 	appAUMID     = "1TaxChina.TailscaleZH"
