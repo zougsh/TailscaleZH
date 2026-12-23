@@ -1,0 +1,37 @@
+THIRD_PARTY NOTICES — TailscaleZH Android (Tailscale中文版 Android) 1.3.5
+====================================================================
+
+本应用（TailscaleZH Android）是独立第三方工具，非 Tailscale 官方客户端，未获 Tailscale 背书。
+本项目 fork 自开源项目 tailscale/tailscale-android（BSD-3-Clause）。
+
+1. tailscale/tailscale-android（上游应用源码、Kotlin UI、libtailscale）
+   Copyright (c) Tailscale Inc & AUTHORS
+   License: BSD-3-Clause
+   完整许可文本见本发行包源码内 LICENSE 与 PATENTS。
+   上游基线：commit 48022456f128d55e7b7cd4a06c081913bb58c9b1（2026-12-17）
+
+2. Tailscale 内核与相关 Go 库（tailscale.com v1.107.0-pre，github.com/tailscale/wireguard-go 等）
+   Copyright (c) Tailscale Inc & AUTHORS and contributors
+   License: BSD-3-Clause（各 Go 模块 LICENSE 随其源码/模块缓存分发）
+
+3. golang.org/x/mobile、golang.org/x/net 等 Go 扩展库
+   Copyright (c) The Go Authors
+   License: BSD-3-Clause
+
+4. AndroidX 组件（core / activity / compose / lifecycle / navigation / work / security-crypto /
+   browser / fragment / test 等）
+   Copyright (c) The Android Open Source Project
+   License: Apache License 2.0
+
+5. Kotlin 标准库、kotlinx.coroutines、kotlinx.serialization
+   Copyright (c) JetBrains s.r.o. and Kotlin Programming Language contributors
+   License: Apache License 2.0
+
+6. Coil、ZXing、Vico 等视图支持库
+   License: Apache License 2.0（详见各组件发行物及其源码声明）
+
+7. TailscaleZH 自有改动与新增代码（android-src 中 com.tailscale.ipn.tszh.* 等）
+   Copyright © 2026 1TaxChina
+   License: MIT（见源代码文件头 SPDX-License-Identifier: MIT）
+
+Tailscale 为 Tailscale Inc. 的商标。本项目与 Tailscale Inc. 无关联。
