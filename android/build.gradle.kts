@@ -32,8 +32,8 @@ android {
     ndk { abiFilters.addAll(tszhAbis) }
 
     // 自 1.2.5 起与 Windows 版共用版本号；versionCode = X·10000 + Y·100 + Z（发版规则逐级进位，无冲突）。
-    versionCode = 10305
-    versionName = "1.3.5"
+    versionCode = 10306
+    versionName = "1.3.6"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     buildConfigField(

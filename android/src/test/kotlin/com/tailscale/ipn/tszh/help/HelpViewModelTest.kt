@@ -18,7 +18,7 @@ class HelpViewModelTest {
     val source = FakeStateSource()
     val vm = HelpViewModel(source, backgroundScope)
     runCurrent()
-    assertEquals("1.3.5", vm.ui.value.appVersion)
+    assertEquals("1.3.6", vm.ui.value.appVersion)
     assertEquals(BuildConfig.VERSION_NAME, vm.ui.value.appVersion)
   }
 

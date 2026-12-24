@@ -313,20 +313,22 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 				lastAndroidNetworkHandle != change.networkHandle {
 				b.backend.DebugRebind()
 				// DebugRebind alone only rebinds the magicsock sockets. After a
-				// Wi-Fi↔cellular switch the control connection, the cached netmap
-				// (including the DERP map) and any DERP relay connections can stay
-				// stale, so the data plane stays dead until a full engine down/up —
-				// exactly what the in-app 断开→连接 does, which is why only a kill or a
-				// manual reconnect recovered the tailnet. Do that engine restart here
-				// (fresh control connection + netmap/DERP fetch on the new network).
-				// Guard on the current state so a manual 断开 (Stopped) is never
-				// overridden by a network event.
+				// Wi-Fi↔cellular switch the control client, the cached netmap
+				// (including the DERP map) and any DERP relay connections can
+				// stay stale (e.g. "no non-STUNOnly nodes for region 901"), so
+				// the data plane stays dead until LocalBackend re-runs its
+				// start cycle — which is what a process kill + reconnect does,
+				// and the only action observed to reliably recover the tailnet.
+				// A second Start() call does exactly that at LocalBackend
+				// level: it shuts the old control client down, re-fetches the
+				// netmap/DERP map on the new network (loading the netmap disk
+				// cache first) and brings the backend back to its prior state.
+				// It respects the saved prefs (WantRunning=false after a
+				// manual 断开), so a manual 断开 is never overridden by a
+				// network event.
 				if state >= ipn.Starting {
-					if err := b.backend.Disconnect(); err != nil {
-						log.Printf("network switch: engine disconnect: %v", err)
-					}
-					if err := b.backend.Connect(ipn.StateRunning); err != nil {
-						log.Printf("network switch: engine connect: %v", err)
+					if err := b.backend.Start(ipn.Options{}); err != nil {
+						log.Printf("network switch: engine restart: %v", err)
 					}
 				}
 			}
