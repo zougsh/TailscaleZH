@@ -3,12 +3,15 @@
 .SYNOPSIS
   TailscaleZH Android 构建入口（Windows）：gomobile bind -> 剥离/重打包 AAR -> Gradle 测试/打包。
 .DESCRIPTION
-  依赖（可用环境变量覆盖）：
-    TSZH_TOOLS      工具根目录，默认 D:\_devcaches\tszh-android
-    TSZH_JDK        JDK 21 目录（Gradle 守护进程要求 21）；未设则自动在 TSZH_TOOLS\jdk-21 下查找
-    TSZH_ANDROID_SDK Android SDK 根目录；未设则取 ANDROID_HOME / ANDROID_SDK_ROOT，否则 TSZH_TOOLS\android-sdk
+  依赖（可用环境变量覆盖；公共工具链见 D:\pywin\shared\env\dev-environment.md §3）：
+    TSZH_TOOLS      工具根目录，默认 D:\pywin\shared\tools\tszh-android（Tailscale 补丁版 Go + gobin）
+    TSZH_JDK        JDK 21 目录（Gradle 守护进程要求 21）；未设则查 TSZH_TOOLS\jdk-21 → 公共
+                    C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot
+    TSZH_ANDROID_SDK Android SDK 根目录；未设则取 ANDROID_HOME / ANDROID_SDK_ROOT / TSZH_TOOLS\android-sdk
+                    → 公共 D:\Android
     TSZH_GO         Tailscale 定制 Go 工具链 go.exe；未设则取 TSZH_TOOLS\tailscale-go\bin\go.exe
     TSZH_GOBIN      gomobile/gobind 输出目录；默认 TSZH_TOOLS\gobin
+    GRADLE_USER_HOME 未设则用公共 D:\gradle（wrapper dists 含 9.8.2，离线可用）
   示例：
     .\build-android.ps1                      # 调试 APK（arm64-v8a，跑单测）
     .\build-android.ps1 -Abi x86_64          # 模拟器 x86_64 调试 APK
@@ -28,7 +31,7 @@ param(
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $MyInvocation.MyCommand.Path
 $androidDir = Join-Path $repo "android"
-$toolsRoot = if ($env:TSZH_TOOLS) { $env:TSZH_TOOLS } else { "D:\_devcaches\tszh-android" }
+$toolsRoot = if ($env:TSZH_TOOLS) { $env:TSZH_TOOLS } else { "D:\pywin\shared\tools\tszh-android" }
 
 function Resolve-Jdk21 {
     $candidates = @()
@@ -38,6 +41,8 @@ function Resolve-Jdk21 {
         $candidates += (Get-ChildItem $jdkRoot -Directory | Where-Object { Test-Path (Join-Path $_.FullName "bin\java.exe") } | ForEach-Object { $_.FullName })
     }
     if ($env:JAVA_HOME) { $candidates += $env:JAVA_HOME }
+    # 公共 JDK21（D:\pywin\shared\env\dev-environment.md §3）：所有项目统一用这枚
+    $candidates += 'C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot'
     foreach ($c in $candidates) {
         if ($c -and (Test-Path (Join-Path $c "bin\java.exe"))) {
             $major = 0
@@ -54,6 +59,8 @@ function Resolve-Jdk21 {
 
 function Resolve-AndroidSdk {
     $candidates = @($env:TSZH_ANDROID_SDK, $env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, (Join-Path $toolsRoot "android-sdk"))
+    # 公共 Android SDK（D:\pywin\shared\env\dev-environment.md §3，platforms 34/37.0、build-tools 34/35/36）
+    $candidates += 'D:\Android'
     foreach ($c in $candidates) {
         if ($c -and (Test-Path (Join-Path $c "platforms")) -and (Test-Path (Join-Path $c "build-tools"))) { return $c }
     }
@@ -79,7 +86,7 @@ $env:ANDROID_NDK_HOME = $ndk
 $env:GOTOOLCHAIN = "local"
 $env:GOBIN = $goBin
 $env:Path = "$goBin;$(Split-Path -Parent $goExe);$jdk\bin;$sdk\cmdline-tools\latest\bin;$sdk\platform-tools;$env:Path"
-if (-not $env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME = Join-Path $toolsRoot "gradle" }
+if (-not $env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME = 'D:\gradle' }  # 公共 Gradle 缓存（dev-environment.md §3；wrapper dists 含 9.8.2）
 
 Write-Host "[tszh] repo=$repo"
 Write-Host "[tszh] jdk=$jdk"
