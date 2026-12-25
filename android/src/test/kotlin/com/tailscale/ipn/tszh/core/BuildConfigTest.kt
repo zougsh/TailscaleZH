@@ -12,8 +12,8 @@ class BuildConfigTest {
   @Test
   fun applicationIdAndVersionAreBranded() {
     assertEquals("com.tailscalezh.android", BuildConfig.APPLICATION_ID)
-    assertEquals("1.3.6", BuildConfig.VERSION_NAME)
-    assertEquals(10306, BuildConfig.VERSION_CODE)
+    assertEquals("1.3.7", BuildConfig.VERSION_NAME)
+    assertEquals(10307, BuildConfig.VERSION_CODE)
   }
 
   @Test

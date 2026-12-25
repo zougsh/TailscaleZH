@@ -11,7 +11,7 @@
 ## 与上游的主要差异
 
 - 应用标识：`applicationId = com.tailscalezh.android`（`namespace` 保留上游 `com.tailscale.ipn`），
-  应用名「Tailscale中文版」，图标沿用 TailscaleZH 品牌，版本 1.3.6（自 1.2.5 起与 Windows 版共用版本号；
+  应用名「Tailscale中文版」，图标沿用 TailscaleZH 品牌，版本 1.3.7（自 1.2.5 起与 Windows 版共用版本号；
   `versionCode = X·10000 + Y·100 + Z`）。
 - 自动升级（`tszh/update/`）：回到应用时每天最多查一次自建 Gitea 的公开分发仓
   `https://git.1taxchina.com/zougsh/tailscalezh-public`（只放安装包与 `version.json` 清单），有新版本弹窗提示；
